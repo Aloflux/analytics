@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DailyStat;
 use App\Models\Event;
 use App\Models\Site;
 use App\Models\User;
@@ -61,6 +62,82 @@ class SiteDashboardTest extends TestCase
         $response->assertSee('Clear traffic filters');
         $this->assertEquals(1, $response->viewData('overview')['pageviews']);
         $this->assertEquals(1, $response->viewData('overview')['visitors']);
+    }
+
+    public function test_range_filters_include_today_and_unaggregated_history(): void
+    {
+        $user = User::factory()->create();
+        $site = Site::factory()->for($user)->create();
+        $yesterday = now()->subDay();
+
+        Event::factory()->for($site)->create([
+            'visitor_hash' => str_repeat('a', 32),
+            'session_id' => str_repeat('1', 32),
+            'pathname' => '/about',
+            'occurred_at' => $yesterday,
+        ]);
+        Event::factory()->for($site)->create([
+            'visitor_hash' => str_repeat('b', 32),
+            'session_id' => str_repeat('2', 32),
+            'pathname' => '/about',
+            'occurred_at' => $yesterday,
+        ]);
+        Event::factory()->for($site)->create([
+            'visitor_hash' => str_repeat('c', 32),
+            'session_id' => str_repeat('3', 32),
+            'pathname' => '/',
+            'occurred_at' => now(),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('sites.show', [$site, 'range' => '7d']));
+
+        $response->assertOk();
+        $this->assertSame(3, $response->viewData('overview')['visitors']);
+        $this->assertSame(3, $response->viewData('overview')['pageviews']);
+        $this->assertSame(2, $response->viewData('timeseries')[$yesterday->toDateString()]);
+        $this->assertSame(1, $response->viewData('timeseries')[now()->toDateString()]);
+        $this->assertSame(2, collect($response->viewData('topPages'))->firstWhere('value', '/about')->pageviews);
+        $this->assertSame(1, collect($response->viewData('topPages'))->firstWhere('value', '/')->pageviews);
+    }
+
+    public function test_yesterday_range_reads_raw_events_when_rollups_are_missing(): void
+    {
+        $user = User::factory()->create();
+        $site = Site::factory()->for($user)->create();
+
+        Event::factory()->for($site)->count(4)->create(['occurred_at' => now()->subDay()]);
+        Event::factory()->for($site)->create(['occurred_at' => now()]);
+
+        $response = $this->actingAs($user)->get(route('sites.show', [$site, 'range' => 'yesterday']));
+
+        $response->assertOk();
+        $this->assertSame(4, $response->viewData('overview')['pageviews']);
+    }
+
+    public function test_aggregated_days_are_not_double_counted_with_today(): void
+    {
+        $user = User::factory()->create();
+        $site = Site::factory()->for($user)->create();
+        $yesterday = now()->subDay();
+
+        Event::factory()->for($site)->count(2)->create(['occurred_at' => $yesterday]);
+        DailyStat::query()->create([
+            'site_id' => $site->id,
+            'date' => $yesterday->toDateString(),
+            'visitors' => 2,
+            'pageviews' => 2,
+            'sessions' => 2,
+            'bounces' => 2,
+            'total_duration_seconds' => 0,
+        ]);
+        Event::factory()->for($site)->create(['occurred_at' => now()]);
+
+        $response = $this->actingAs($user)->get(route('sites.show', [$site, 'range' => '7d']));
+
+        $response->assertOk();
+        $this->assertSame(3, $response->viewData('overview')['pageviews']);
+        $this->assertSame(2, $response->viewData('timeseries')[$yesterday->toDateString()]);
+        $this->assertSame(1, $response->viewData('timeseries')[now()->toDateString()]);
     }
 
     public function test_dashboard_supports_yesterday_and_custom_ranges(): void

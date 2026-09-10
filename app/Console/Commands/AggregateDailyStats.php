@@ -9,19 +9,19 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Rolls raw `events` rows for a single day into the pre-aggregated
- * `daily_stats` and `stat_breakdowns` tables. Runs once daily (see
- * routes/console.php) for the previous, now-complete day.
+ * Rolls raw `events` rows into the pre-aggregated `daily_stats` and
+ * `stat_breakdowns` tables. With no date, every past day that still has
+ * unaggregated events is processed (yesterday plus any days missed while
+ * the scheduler was down). A date argument aggregates that day only.
  *
- * Rollups exist so the dashboard never has to scan raw events for
- * historical ranges — only "today" (still accumulating) is queried live,
- * see StatsRepository.
+ * The dashboard reads rollups when they exist and raw events for any
+ * remaining days — see StatsRepository.
  */
 class AggregateDailyStats extends Command
 {
-    protected $signature = 'analytics:aggregate {date? : Y-m-d date to aggregate, defaults to yesterday}';
+    protected $signature = 'analytics:aggregate {date? : Y-m-d date to aggregate; omit to catch up every unaggregated past day}';
 
-    protected $description = 'Roll up a day of raw events into daily_stats and stat_breakdowns.';
+    protected $description = 'Roll up raw events into daily_stats and stat_breakdowns.';
 
     private const DIMENSIONS = [
         'page' => 'pathname',
@@ -37,14 +37,43 @@ class AggregateDailyStats extends Command
 
     public function handle(): int
     {
-        $date = $this->argument('date') ? Carbon::parse($this->argument('date')) : Carbon::yesterday();
+        $dates = $this->argument('date')
+            ? [Carbon::parse($this->argument('date'))]
+            : $this->datesNeedingAggregation();
 
-        $this->aggregateOverview($date);
-        $this->aggregateBreakdowns($date);
+        if ($dates === []) {
+            $this->info('Nothing to aggregate.');
 
-        $this->info("Aggregated analytics for {$date->toDateString()}.");
+            return self::SUCCESS;
+        }
+
+        foreach ($dates as $date) {
+            $this->aggregateOverview($date);
+            $this->aggregateBreakdowns($date);
+
+            $this->info("Aggregated analytics for {$date->toDateString()}.");
+        }
 
         return self::SUCCESS;
+    }
+
+    /** @return array<int, Carbon> */
+    private function datesNeedingAggregation(): array
+    {
+        return DB::table('events')
+            ->where('occurred_at', '<', today())
+            ->whereNotExists(function ($sub) {
+                $sub->selectRaw('1')
+                    ->from('daily_stats')
+                    ->whereColumn('daily_stats.site_id', 'events.site_id')
+                    ->whereRaw('date(daily_stats.date) = date(events.occurred_at)');
+            })
+            ->selectRaw('date(occurred_at) as date')
+            ->distinct()
+            ->orderBy('date')
+            ->pluck('date')
+            ->map(fn ($date) => Carbon::parse($date)->startOfDay())
+            ->all();
     }
 
     private function aggregateOverview(Carbon $date): void

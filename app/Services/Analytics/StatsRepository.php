@@ -11,14 +11,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Single read path for the dashboard. For any requested [from, to] range it
- * splits the work at "today":
+ * Single read path for the dashboard and reports. For any requested
+ * [from, to] range it merges:
  *
- *  - Days strictly before today are served from the daily_stats /
- *    stat_breakdowns rollup tables (cheap, indexed, pre-aggregated).
- *  - Today is still accumulating in the raw `events` table (the nightly
- *    `analytics:aggregate` job hasn't run yet), so it's queried live and
- *    merged in.
+ *  - Pre-aggregated `daily_stats` / `stat_breakdowns` for days that have
+ *    already been rolled up (cheap, indexed).
+ *  - Raw `events` for every day that is not in those rollups — today
+ *    (still accumulating) and any earlier day the nightly job missed —
+ *    so a week / month filter never drops history.
  *
  * Segment filters (page, referrer, device, …) cannot be applied to the
  * rollups, so those queries read `events` for the whole range instead.
@@ -31,28 +31,10 @@ class StatsRepository
             return $this->eventOverview($site, $from, $to, $filters);
         }
 
-        $historic = DB::table('daily_stats')
-            ->where('site_id', $site->id)
-            ->whereBetween('date', [$from->toDateString(), min($to, $this->yesterday())->toDateString()])
-            ->selectRaw('coalesce(sum(visitors), 0) as visitors, coalesce(sum(pageviews), 0) as pageviews, coalesce(sum(sessions), 0) as sessions, coalesce(sum(bounces), 0) as bounces, coalesce(sum(total_duration_seconds), 0) as total_duration_seconds')
-            ->first();
+        $rollup = $this->rollupOverview($site, $from, $to);
+        $live = $this->overviewFromQuery($this->eventsWithoutRollups($site, $from, $to));
 
-        $today = $this->includesToday($from, $to) ? $this->eventOverview($site, today(), today()) : [
-            'visitors' => 0, 'pageviews' => 0, 'sessions' => 0, 'bounces' => 0, 'bounce_rate' => 0.0, 'avg_duration_seconds' => 0, 'total_duration_seconds' => 0,
-        ];
-
-        $sessions = $historic->sessions + $today['sessions'];
-        $bounces = $historic->bounces + $today['bounces'];
-        $pageviews = $historic->pageviews + $today['pageviews'];
-        $duration = $historic->total_duration_seconds + $today['total_duration_seconds'];
-
-        return [
-            'visitors' => $historic->visitors + $today['visitors'],
-            'pageviews' => $pageviews,
-            'sessions' => $sessions,
-            'bounce_rate' => $sessions > 0 ? round(($bounces / $sessions) * 100, 1) : 0.0,
-            'avg_duration_seconds' => $pageviews > 0 ? (int) round($duration / $pageviews) : 0,
-        ];
+        return $this->combineOverviews($rollup, $live);
     }
 
     public function timeseries(Site $site, Carbon $from, Carbon $to, array $filters = []): array
@@ -60,16 +42,10 @@ class StatsRepository
         if ($this->hasFilters($filters)) {
             $rows = $this->eventTimeseries($site, $from, $to, $filters);
         } else {
-            $rows = DB::table('daily_stats')
-                ->where('site_id', $site->id)
-                ->whereBetween('date', [$from->toDateString(), min($to, $this->yesterday())->toDateString()])
-                ->orderBy('date')
-                ->pluck('visitors', 'date')
-                ->mapWithKeys(fn ($visitors, $date) => [Carbon::parse($date)->toDateString() => $visitors])
-                ->all();
+            $rows = $this->rollupTimeseries($site, $from, $to);
 
-            if ($this->includesToday($from, $to)) {
-                $rows[today()->toDateString()] = $this->eventOverview($site, today(), today())['visitors'];
+            foreach ($this->eventTimeseriesFromQuery($this->eventsWithoutRollups($site, $from, $to)) as $date => $visitors) {
+                $rows[$date] = ($rows[$date] ?? 0) + $visitors;
             }
         }
 
@@ -92,23 +68,14 @@ class StatsRepository
                 ->all();
         }
 
-        $historic = DB::table('stat_breakdowns')
-            ->where('site_id', $site->id)
-            ->where('dimension', $dimension)
-            ->whereBetween('date', [$from->toDateString(), min($to, $this->yesterday())->toDateString()])
-            ->selectRaw('value, sum(visitors) as visitors, sum(pageviews) as pageviews')
-            ->groupBy('value')
-            ->get()
-            ->keyBy('value');
+        $historic = $this->rollupBreakdown($site, $dimension, $from, $to);
 
-        if ($this->includesToday($from, $to)) {
-            foreach ($this->eventBreakdown($site, $dimension, today(), today()) as $row) {
-                if ($historic->has($row->value)) {
-                    $historic[$row->value]->visitors += $row->visitors;
-                    $historic[$row->value]->pageviews += $row->pageviews;
-                } else {
-                    $historic->put($row->value, $row);
-                }
+        foreach ($this->eventBreakdownFromQuery($this->eventsWithoutRollups($site, $from, $to), $dimension) as $row) {
+            if ($historic->has($row->value)) {
+                $historic[$row->value]->visitors += $row->visitors;
+                $historic[$row->value]->pageviews += $row->pageviews;
+            } else {
+                $historic->put($row->value, $row);
             }
         }
 
@@ -137,12 +104,12 @@ class StatsRepository
     /** @return array<int, object{date: string, visitors: int, pageviews: int, sessions: int}> */
     public function dailyRows(Site $site, Carbon $from, Carbon $to, array $filters = []): array
     {
-        $rows = $this->eventsInRange($site, $from, $to, $filters)
-            ->selectRaw('date(occurred_at) as date, count(distinct visitor_hash) as visitors, count(*) as pageviews, count(distinct session_id) as sessions')
-            ->groupBy(DB::raw('date(occurred_at)'))
-            ->orderBy('date')
-            ->get()
-            ->keyBy(fn ($row) => Carbon::parse($row->date)->toDateString());
+        if ($this->hasFilters($filters)) {
+            $rows = $this->eventDailyRows($this->eventsInRange($site, $from, $to, $filters));
+        } else {
+            $rows = $this->rollupDailyRows($site, $from, $to);
+            $rows = $rows->union($this->eventDailyRows($this->eventsWithoutRollups($site, $from, $to)));
+        }
 
         $series = [];
         for ($cursor = $from->copy(); $cursor->lte($to); $cursor->addDay()) {
@@ -171,8 +138,11 @@ class StatsRepository
 
     private function eventOverview(Site $site, Carbon $from, Carbon $to, array $filters = []): array
     {
-        $query = $this->eventsInRange($site, $from, $to, $filters);
+        return $this->overviewFromQuery($this->eventsInRange($site, $from, $to, $filters));
+    }
 
+    private function overviewFromQuery(Builder $query): array
+    {
         $row = (clone $query)
             ->selectRaw('count(distinct visitor_hash) as visitors, count(*) as pageviews, count(distinct session_id) as sessions, coalesce(sum(duration_seconds), 0) as total_duration_seconds')
             ->first();
@@ -199,10 +169,75 @@ class StatsRepository
         ];
     }
 
+    /**
+     * @param  array{visitors: int, pageviews: int, sessions: int, bounces: int, bounce_rate: float, avg_duration_seconds: int, total_duration_seconds: int}  $left
+     * @param  array{visitors: int, pageviews: int, sessions: int, bounces: int, bounce_rate: float, avg_duration_seconds: int, total_duration_seconds: int}  $right
+     * @return array{visitors: int, pageviews: int, sessions: int, bounce_rate: float, avg_duration_seconds: int}
+     */
+    private function combineOverviews(array $left, array $right): array
+    {
+        $sessions = $left['sessions'] + $right['sessions'];
+        $bounces = $left['bounces'] + $right['bounces'];
+        $pageviews = $left['pageviews'] + $right['pageviews'];
+        $duration = $left['total_duration_seconds'] + $right['total_duration_seconds'];
+
+        return [
+            'visitors' => $left['visitors'] + $right['visitors'],
+            'pageviews' => $pageviews,
+            'sessions' => $sessions,
+            'bounce_rate' => $sessions > 0 ? round(($bounces / $sessions) * 100, 1) : 0.0,
+            'avg_duration_seconds' => $pageviews > 0 ? (int) round($duration / $pageviews) : 0,
+        ];
+    }
+
+    /** @return array{visitors: int, pageviews: int, sessions: int, bounces: int, bounce_rate: float, avg_duration_seconds: int, total_duration_seconds: int} */
+    private function rollupOverview(Site $site, Carbon $from, Carbon $to): array
+    {
+        $historicTo = $this->historicTo($from, $to);
+
+        if ($historicTo === null) {
+            return $this->emptyOverview();
+        }
+
+        $row = $this->historicRollupQuery($site, $from, $historicTo)
+            ->selectRaw('coalesce(sum(visitors), 0) as visitors, coalesce(sum(pageviews), 0) as pageviews, coalesce(sum(sessions), 0) as sessions, coalesce(sum(bounces), 0) as bounces, coalesce(sum(total_duration_seconds), 0) as total_duration_seconds')
+            ->first();
+
+        return [
+            'visitors' => (int) $row->visitors,
+            'pageviews' => (int) $row->pageviews,
+            'sessions' => (int) $row->sessions,
+            'bounces' => (int) $row->bounces,
+            'bounce_rate' => 0.0,
+            'avg_duration_seconds' => 0,
+            'total_duration_seconds' => (int) $row->total_duration_seconds,
+        ];
+    }
+
+    /** @return array{visitors: int, pageviews: int, sessions: int, bounces: int, bounce_rate: float, avg_duration_seconds: int, total_duration_seconds: int} */
+    private function emptyOverview(): array
+    {
+        return [
+            'visitors' => 0,
+            'pageviews' => 0,
+            'sessions' => 0,
+            'bounces' => 0,
+            'bounce_rate' => 0.0,
+            'avg_duration_seconds' => 0,
+            'total_duration_seconds' => 0,
+        ];
+    }
+
     /** @return array<string, int> */
     private function eventTimeseries(Site $site, Carbon $from, Carbon $to, array $filters): array
     {
-        return $this->eventsInRange($site, $from, $to, $filters)
+        return $this->eventTimeseriesFromQuery($this->eventsInRange($site, $from, $to, $filters));
+    }
+
+    /** @return array<string, int> */
+    private function eventTimeseriesFromQuery(Builder $query): array
+    {
+        return $query
             ->selectRaw('date(occurred_at) as date, count(distinct visitor_hash) as visitors')
             ->groupBy(DB::raw('date(occurred_at)'))
             ->pluck('visitors', 'date')
@@ -210,8 +245,30 @@ class StatsRepository
             ->all();
     }
 
+    /** @return array<string, int> */
+    private function rollupTimeseries(Site $site, Carbon $from, Carbon $to): array
+    {
+        $historicTo = $this->historicTo($from, $to);
+
+        if ($historicTo === null) {
+            return [];
+        }
+
+        return $this->historicRollupQuery($site, $from, $historicTo)
+            ->orderBy('date')
+            ->pluck('visitors', 'date')
+            ->mapWithKeys(fn ($visitors, $date) => [Carbon::parse($date)->toDateString() => (int) $visitors])
+            ->all();
+    }
+
     /** @return array<int, object{value: string, visitors: int, pageviews: int}> */
     private function eventBreakdown(Site $site, string $dimension, Carbon $from, Carbon $to, array $filters = []): array
+    {
+        return $this->eventBreakdownFromQuery($this->eventsInRange($site, $from, $to, $filters), $dimension);
+    }
+
+    /** @return array<int, object{value: string, visitors: int, pageviews: int}> */
+    private function eventBreakdownFromQuery(Builder $query, string $dimension): array
     {
         $column = match ($dimension) {
             'page' => 'pathname',
@@ -226,8 +283,6 @@ class StatsRepository
 
         $valueExpression = $dimension === 'referrer' ? "coalesce({$column}, 'Direct')" : $column;
 
-        $query = $this->eventsInRange($site, $from, $to, $filters);
-
         if ($dimension !== 'referrer') {
             $query->whereNotNull($column);
         }
@@ -239,6 +294,53 @@ class StatsRepository
             ->all();
     }
 
+    /** @return \Illuminate\Support\Collection<string, object{value: string, visitors: int, pageviews: int}> */
+    private function rollupBreakdown(Site $site, string $dimension, Carbon $from, Carbon $to)
+    {
+        $historicTo = $this->historicTo($from, $to);
+
+        if ($historicTo === null) {
+            return collect();
+        }
+
+        return DB::table('stat_breakdowns')
+            ->where('site_id', $site->id)
+            ->where('dimension', $dimension)
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $historicTo->toDateString())
+            ->selectRaw('value, sum(visitors) as visitors, sum(pageviews) as pageviews')
+            ->groupBy('value')
+            ->get()
+            ->keyBy('value');
+    }
+
+    /** @return \Illuminate\Support\Collection<string, object{date: string, visitors: int, pageviews: int, sessions: int}> */
+    private function eventDailyRows(Builder $query)
+    {
+        return $query
+            ->selectRaw('date(occurred_at) as date, count(distinct visitor_hash) as visitors, count(*) as pageviews, count(distinct session_id) as sessions')
+            ->groupBy(DB::raw('date(occurred_at)'))
+            ->orderBy('date')
+            ->get()
+            ->keyBy(fn ($row) => Carbon::parse($row->date)->toDateString());
+    }
+
+    /** @return \Illuminate\Support\Collection<string, object{date: string, visitors: int, pageviews: int, sessions: int}> */
+    private function rollupDailyRows(Site $site, Carbon $from, Carbon $to)
+    {
+        $historicTo = $this->historicTo($from, $to);
+
+        if ($historicTo === null) {
+            return collect();
+        }
+
+        return $this->historicRollupQuery($site, $from, $historicTo)
+            ->select('date', 'visitors', 'pageviews', 'sessions')
+            ->orderBy('date')
+            ->get()
+            ->keyBy(fn ($row) => Carbon::parse($row->date)->toDateString());
+    }
+
     private function eventsInRange(Site $site, Carbon $from, Carbon $to, array $filters = []): Builder
     {
         $query = DB::table('events')
@@ -248,6 +350,21 @@ class StatsRepository
         $this->applyFilters($query, $filters);
 
         return $query;
+    }
+
+    /**
+     * Hits in the range whose calendar day has not been written to daily_stats.
+     * Covers today (still accumulating) and any earlier day the rollup missed.
+     */
+    private function eventsWithoutRollups(Site $site, Carbon $from, Carbon $to, array $filters = []): Builder
+    {
+        return $this->eventsInRange($site, $from, $to, $filters)
+            ->whereNotExists(function ($sub) {
+                $sub->selectRaw('1')
+                    ->from('daily_stats')
+                    ->whereColumn('daily_stats.site_id', 'events.site_id')
+                    ->whereRaw('date(daily_stats.date) = date(events.occurred_at)');
+            });
     }
 
     private function applyFilters(Builder|EloquentBuilder $query, array $filters): void
@@ -272,9 +389,19 @@ class StatsRepository
         return $filters !== [];
     }
 
-    private function includesToday(Carbon $from, Carbon $to): bool
+    private function historicRollupQuery(Site $site, Carbon $from, Carbon $historicTo): Builder
     {
-        return $to->isSameDay(today()) || $to->isAfter(today());
+        return DB::table('daily_stats')
+            ->where('site_id', $site->id)
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $historicTo->toDateString());
+    }
+
+    private function historicTo(Carbon $from, Carbon $to): ?Carbon
+    {
+        $end = $to->lt($this->yesterday()) ? $to->copy() : $this->yesterday();
+
+        return $from->lte($end) ? $end : null;
     }
 
     private function yesterday(): Carbon

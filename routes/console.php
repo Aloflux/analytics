@@ -9,9 +9,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Roll yesterday's raw events into daily_stats / stat_breakdowns once it's
-// fully complete, then prune raw events past the retention window — they've
-// already been folded into the rollups by the time they age out.
+// Fold any unaggregated past days into daily_stats / stat_breakdowns,
+// then prune raw events past the retention window — they've already
+// been folded into the rollups by the time they age out.
 Schedule::command('analytics:aggregate')->dailyAt('00:10');
 
 Schedule::call(function () {

@@ -8,7 +8,7 @@
         'last_month' => 'Last month',
         '90d' => 'Last 90 days',
         '12m' => 'Last 12 months',
-        'custom' => $from->toFormattedDateString().' – '.$to->toFormattedDateString(),
+        'custom' => $from->toFormattedDateString().' ï¿½ '.$to->toFormattedDateString(),
         default => 'Last 7 days',
     };
 
@@ -26,7 +26,7 @@
 @endphp
 
 <x-app-layout>
-    <x-slot name="title">Export · {{ $site->name }}</x-slot>
+    <x-slot name="title">Export ï¿½ {{ $site->name }}</x-slot>
 
     <x-page width="max-w-7xl">
         <x-flash />
@@ -39,7 +39,7 @@
                     Export
                 </p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight text-zinc-900">Analyse and download</h1>
-                <p class="mt-1 text-sm text-zinc-500">{{ $site->domain }} · {{ $rangeLabel }} · {{ number_format($overview['pageviews']) }} pageviews</p>
+                <p class="mt-1 text-sm text-zinc-500">{{ $site->domain }} ï¿½ {{ $rangeLabel }} ï¿½ {{ number_format($overview['pageviews']) }} pageviews</p>
             </div>
             <a
                 href="{{ $dashboardUrl }}"
