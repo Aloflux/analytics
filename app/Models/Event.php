@@ -13,7 +13,7 @@ class Event extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'site_id', 'visitor_hash', 'session_id', 'pathname', 'referrer_domain',
+        'site_id', 'hostname', 'visitor_hash', 'session_id', 'pathname', 'referrer_domain',
         'utm_source', 'utm_medium', 'utm_campaign', 'country_code',
         'device_type', 'browser', 'os', 'is_new_visitor', 'is_new_session',
         'duration_seconds', 'occurred_at',

@@ -24,8 +24,20 @@
                 <div>
                     <x-input-label for="domain" value="Domain" />
                     <x-text-input id="domain" name="domain" type="text" class="mt-1 block w-full" value="{{ old('domain') }}" placeholder="example.com" required />
-                    <p class="mt-1.5 text-xs text-zinc-400">No https:// — just the host, e.g. example.com</p>
+                    <p class="mt-1.5 text-xs text-zinc-400">A domain or subdomain, e.g. example.com or blog.example.com. A pasted URL is fine.</p>
                     <x-input-error :messages="$errors->get('domain')" class="mt-2" />
+                </div>
+
+                <div>
+                    <input type="hidden" name="include_subdomains" value="0" />
+                    <label class="flex items-start gap-3">
+                        <input type="checkbox" name="include_subdomains" value="1" class="mt-0.5 rounded border-zinc-300 text-teal-600 shadow-sm focus:ring-teal-600" @checked(old('include_subdomains', false)) />
+                        <span>
+                            <span class="block text-sm font-medium text-zinc-700">Include subdomains</span>
+                            <span class="mt-0.5 block text-xs text-zinc-400">Also count visits to any subdomain (blog.…, shop.…) in this site, with a per-subdomain breakdown. Moving between subdomains is not counted as a referral.</span>
+                        </span>
+                    </label>
+                    <x-input-error :messages="$errors->get('include_subdomains')" class="mt-2" />
                 </div>
 
                 <div>

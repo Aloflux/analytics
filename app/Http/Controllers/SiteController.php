@@ -28,13 +28,24 @@ class SiteController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Normalise first so "https://Blog.Example.com/" is accepted and the
+        // unique check runs against the value that is actually stored.
+        $request->merge(['domain' => Site::normalizeDomain($request->input('domain'))]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'domain' => ['required', 'string', 'max:255', 'unique:sites,domain', 'regex:/^[a-z0-9.-]+\.[a-z]{2,}$/i'],
+            'domain' => [
+                'required', 'string', 'max:255', 'unique:sites,domain',
+                'regex:/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/',
+            ],
+            'include_subdomains' => ['boolean'],
             'timezone' => ['required', 'string', 'timezone'],
+        ], [
+            'domain.regex' => 'Enter a domain or subdomain such as example.com or blog.example.com.',
+            'domain.unique' => 'This domain is already being tracked.',
         ]);
 
-        $validated['domain'] = strtolower(preg_replace('#^www\.#', '', $validated['domain']));
+        $validated['include_subdomains'] = $request->boolean('include_subdomains');
 
         $site = $request->user()->sites()->create($validated);
 
@@ -45,7 +56,7 @@ class SiteController extends Controller
     {
         $this->authorize('view', $site);
 
-        $window = ReportWindow::fromRequest($request);
+        $window = ReportWindow::fromRequest($request, $site);
         $from = $window->from;
         $to = $window->to;
         $range = $window->range;
@@ -55,8 +66,10 @@ class SiteController extends Controller
         return view('sites.show', [
             'site' => $site,
             'range' => $range,
+            'rangeLabel' => $window->label(),
             'from' => $from,
             'to' => $to,
+            'earliest' => $window->earliest,
             'filters' => $filters,
             'filterUrl' => $filterUrl,
             'exportUrl' => $window->url('sites.export', $site),
@@ -67,6 +80,9 @@ class SiteController extends Controller
             'topCountries' => $stats->breakdown($site, 'country', $from, $to, filters: $filters),
             'topDevices' => $stats->breakdown($site, 'device', $from, $to, filters: $filters),
             'topBrowsers' => $stats->breakdown($site, 'browser', $from, $to, filters: $filters),
+            'topHostnames' => $site->include_subdomains
+                ? $stats->breakdown($site, 'hostname', $from, $to, filters: $filters)
+                : [],
             'filterOptions' => [
                 'path' => $stats->breakdown($site, 'page', $from, $to, 25),
                 'referrer' => $stats->breakdown($site, 'referrer', $from, $to, 25),
@@ -74,6 +90,9 @@ class SiteController extends Controller
                 'country' => $stats->breakdown($site, 'country', $from, $to, 25),
                 'browser' => $stats->breakdown($site, 'browser', $from, $to, 25),
                 'utm_source' => $stats->breakdown($site, 'utm_source', $from, $to, 25),
+                ...($site->include_subdomains
+                    ? ['hostname' => $stats->breakdown($site, 'hostname', $from, $to, 25)]
+                    : []),
             ],
             'realtimeVisitors' => $stats->realtimeVisitorCount($site),
         ]);
@@ -92,8 +111,11 @@ class SiteController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'include_subdomains' => ['boolean'],
             'timezone' => ['required', 'string', 'timezone'],
         ]);
+
+        $validated['include_subdomains'] = $request->boolean('include_subdomains');
 
         $site->update($validated);
 

@@ -1,17 +1,4 @@
 @php
-    $rangeLabel = match ($range) {
-        'today' => 'Today',
-        'yesterday' => 'Yesterday',
-        '14d' => 'Last 14 days',
-        '30d' => 'Last 30 days',
-        'month' => 'This month',
-        'last_month' => 'Last month',
-        '90d' => 'Last 90 days',
-        '12m' => 'Last 12 months',
-        'custom' => $from->toFormattedDateString().' � '.$to->toFormattedDateString(),
-        default => 'Last 7 days',
-    };
-
     $downloads = [
         ['key' => 'events', 'label' => 'Pageviews', 'help' => 'Every recorded hit in this range'],
         ['key' => 'daily', 'label' => 'Daily totals', 'help' => 'Visitors, pageviews, and sessions by day'],
@@ -26,7 +13,7 @@
 @endphp
 
 <x-app-layout>
-    <x-slot name="title">Export � {{ $site->name }}</x-slot>
+    <x-slot name="title">Export — {{ $site->name }}</x-slot>
 
     <x-page width="max-w-7xl">
         <x-flash />
@@ -39,7 +26,7 @@
                     Export
                 </p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight text-zinc-900">Analyse and download</h1>
-                <p class="mt-1 text-sm text-zinc-500">{{ $site->domain }} � {{ $rangeLabel }} � {{ number_format($overview['pageviews']) }} pageviews</p>
+                <p class="mt-1 text-sm text-zinc-500">{{ $site->domain }} · {{ $rangeLabel }} · {{ number_format($overview['pageviews']) }} pageviews</p>
             </div>
             <a
                 href="{{ $dashboardUrl }}"
@@ -53,8 +40,10 @@
         <x-traffic-filters
             :site="$site"
             :range="$range"
+            :range-label="$rangeLabel"
             :from="$from"
             :to="$to"
+            :earliest="$earliest"
             :filters="$filters"
             :filter-url="$filterUrl"
             :filter-options="$filterOptions"

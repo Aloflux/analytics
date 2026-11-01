@@ -15,6 +15,7 @@ class CollectHitRequest extends FormRequest
     {
         return [
             'domain' => ['required', 'string', 'max:255'],
+            'hostname' => ['nullable', 'string', 'max:255'],
             'pathname' => ['required', 'string', 'max:2048'],
             'referrer' => ['nullable', 'string', 'max:2048'],
             'utm_source' => ['nullable', 'string', 'max:255'],

@@ -272,6 +272,7 @@ class StatsRepository
     {
         $column = match ($dimension) {
             'page' => 'pathname',
+            'hostname' => 'hostname',
             'referrer' => 'referrer_domain',
             'country' => 'country_code',
             'device' => 'device_type',
@@ -372,6 +373,7 @@ class StatsRepository
         foreach ($filters as $key => $value) {
             match ($key) {
                 'path' => $query->where('pathname', $value),
+                'hostname' => $query->where('hostname', $value),
                 'referrer' => $value === 'Direct'
                     ? $query->whereNull('referrer_domain')
                     : $query->where('referrer_domain', $value),

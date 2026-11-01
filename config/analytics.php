@@ -15,12 +15,12 @@ return [
     'pageview_dedupe_seconds' => (int) env('ANALYTICS_PAGEVIEW_DEDUPE_SECONDS', 30),
 
     /*
-     * Raw per-hit rows in the `events` table are only needed for the
-     * realtime view and for the nightly rollup job. Anything older than
-     * this is safe to prune once it has been aggregated into daily_stats /
-     * stat_breakdowns.
+     * How long to keep raw per-hit rows in `events`. Daily totals in
+     * daily_stats / stat_breakdowns are kept forever. Set to 0 to keep
+     * raw pageviews forever as well (traffic filters, exports, and
+     * click-level history stay available for any date range).
      */
-    'raw_event_retention_days' => 90,
+    'raw_event_retention_days' => (int) env('ANALYTICS_RAW_EVENT_RETENTION_DAYS', 0),
 
     /*
      * Queue name used only if ingest is ever switched back to a

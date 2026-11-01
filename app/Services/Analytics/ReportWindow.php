@@ -16,13 +16,15 @@ class ReportWindow
         public readonly Carbon $to,
         public readonly string $range,
         public readonly array $filters,
+        public readonly Carbon $earliest,
     ) {
     }
 
-    public static function fromRequest(Request $request): self
+    public static function fromRequest(Request $request, Site $site): self
     {
+        $earliest = $site->firstAnalyticsDate();
         $range = $request->string('range')->toString() ?: '7d';
-        $allowed = ['today', 'yesterday', '7d', '14d', '30d', 'month', 'last_month', '90d', '12m', 'custom'];
+        $allowed = ['today', 'yesterday', '7d', '14d', '30d', 'month', 'last_month', '90d', '12m', 'all', 'custom'];
 
         if (! in_array($range, $allowed, true)) {
             $range = '7d';
@@ -39,6 +41,7 @@ class ReportWindow
             'last_month' => Carbon::today()->subMonthNoOverflow()->startOfMonth(),
             '90d' => Carbon::today()->subDays(89),
             '12m' => Carbon::today()->subYear()->addDay(),
+            'all' => $earliest->copy(),
             'custom' => self::parseCustomDate($request->input('from'), Carbon::today()->subDays(6)),
             default => Carbon::today()->subDays(6),
         };
@@ -58,13 +61,13 @@ class ReportWindow
                 [$from, $to] = [$to->copy(), $from->copy()];
             }
 
-            $earliest = Carbon::today()->subYear();
-            if ($from->lt($earliest)) {
-                $from = $earliest;
-            }
             if ($to->gt(Carbon::today())) {
                 $to = Carbon::today();
             }
+        }
+
+        if ($from->lt($earliest) && $earliest->lte($to)) {
+            $from = $earliest->copy();
         }
 
         $filters = array_filter([
@@ -73,10 +76,28 @@ class ReportWindow
             'device' => $request->string('device')->toString(),
             'country' => $request->string('country')->toString(),
             'browser' => $request->string('browser')->toString(),
+            'hostname' => $request->string('hostname')->toString(),
             'utm_source' => $request->string('utm_source')->toString(),
         ], fn (string $value) => $value !== '');
 
-        return new self($from, $to, $range, $filters);
+        return new self($from, $to, $range, $filters, $earliest);
+    }
+
+    public function label(): string
+    {
+        return match ($this->range) {
+            'today' => 'Today',
+            'yesterday' => 'Yesterday',
+            '14d' => 'Last 14 days',
+            '30d' => 'Last 30 days',
+            'month' => 'This month',
+            'last_month' => 'Last month',
+            '90d' => 'Last 90 days',
+            '12m' => 'Last 12 months',
+            'all' => 'All time',
+            'custom' => $this->from->toFormattedDateString().' – '.$this->to->toFormattedDateString(),
+            default => 'Last 7 days',
+        };
     }
 
     public function url(string $route, Site $site, array $overrides = []): string

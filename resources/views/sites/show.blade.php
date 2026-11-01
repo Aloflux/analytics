@@ -1,16 +1,4 @@
 @php
-    $rangeLabel = match ($range) {
-        'today' => 'Today',
-        'yesterday' => 'Yesterday',
-        '14d' => 'Last 14 days',
-        '30d' => 'Last 30 days',
-        'month' => 'This month',
-        'last_month' => 'Last month',
-        '90d' => 'Last 90 days',
-        '12m' => 'Last 12 months',
-        'custom' => $from->toFormattedDateString().' – '.$to->toFormattedDateString(),
-        default => 'Last 7 days',
-    };
     $snippet = '<script defer src="'.url('/tracker.js').'" data-site="'.$site->domain.'"></script>';
 @endphp
 
@@ -53,8 +41,10 @@
         <x-traffic-filters
             :site="$site"
             :range="$range"
+            :range-label="$rangeLabel"
             :from="$from"
             :to="$to"
+            :earliest="$earliest"
             :filters="$filters"
             :filter-url="$filterUrl"
             :filter-options="$filterOptions"
@@ -108,6 +98,9 @@
         </x-card>
 
         <div class="grid gap-6 md:grid-cols-2">
+            @if ($site->include_subdomains)
+                <x-breakdown title="Subdomains" icon="bx-sitemap" :rows="$topHostnames" :filter-url="$filterUrl" filter-key="hostname" />
+            @endif
             <x-breakdown title="Top pages" icon="bx-file" :rows="$topPages" :filter-url="$filterUrl" filter-key="path" />
             <x-breakdown title="Top referrers" icon="bx-link" :rows="$topReferrers" :filter-url="$filterUrl" filter-key="referrer" />
             <x-breakdown title="Countries" icon="bx-globe" :rows="$topCountries" :filter-url="$filterUrl" filter-key="country" />

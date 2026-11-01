@@ -161,6 +161,61 @@ class SiteDashboardTest extends TestCase
             ->assertSee('Apply dates');
     }
 
+    public function test_custom_range_can_open_history_older_than_one_year(): void
+    {
+        $user = User::factory()->create();
+        $site = Site::factory()->for($user)->create();
+        $past = now()->subMonths(18)->startOfDay();
+
+        DailyStat::query()->create([
+            'site_id' => $site->id,
+            'date' => $past->toDateString(),
+            'visitors' => 5,
+            'pageviews' => 11,
+            'sessions' => 5,
+            'bounces' => 2,
+            'total_duration_seconds' => 100,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('sites.show', [
+            $site,
+            'range' => 'custom',
+            'from' => $past->toDateString(),
+            'to' => $past->toDateString(),
+        ]));
+
+        $response->assertOk();
+        $this->assertSame($past->toDateString(), $response->viewData('from')->toDateString());
+        $this->assertSame(11, $response->viewData('overview')['pageviews']);
+        $this->assertSame(5, $response->viewData('timeseries')[$past->toDateString()]);
+    }
+
+    public function test_all_time_range_includes_history_beyond_twelve_months(): void
+    {
+        $user = User::factory()->create();
+        $site = Site::factory()->for($user)->create();
+        $past = now()->subMonths(18)->startOfDay();
+
+        DailyStat::query()->create([
+            'site_id' => $site->id,
+            'date' => $past->toDateString(),
+            'visitors' => 4,
+            'pageviews' => 9,
+            'sessions' => 4,
+            'bounces' => 1,
+            'total_duration_seconds' => 40,
+        ]);
+        Event::factory()->for($site)->create(['occurred_at' => now()]);
+
+        $response = $this->actingAs($user)->get(route('sites.show', [$site, 'range' => 'all']));
+
+        $response->assertOk();
+        $response->assertSee('All time');
+        $this->assertSame($past->toDateString(), $response->viewData('from')->toDateString());
+        $this->assertSame(10, $response->viewData('overview')['pageviews']);
+        $this->assertSame(4, $response->viewData('timeseries')[$past->toDateString()]);
+    }
+
     public function test_owner_sees_site_cards_on_the_index(): void
     {
         $user = User::factory()->create();

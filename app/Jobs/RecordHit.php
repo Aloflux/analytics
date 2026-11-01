@@ -35,6 +35,7 @@ class RecordHit implements ShouldQueue
         private readonly ?int $durationSeconds,
         private readonly CarbonImmutable $occurredAt,
         private readonly ?string $countryCode = null,
+        private readonly ?string $hostname = null,
     ) {
         $this->onQueue(config('analytics.queue'));
     }
@@ -65,6 +66,7 @@ class RecordHit implements ShouldQueue
 
         Event::create([
             'site_id' => $site->id,
+            'hostname' => $this->hostname ?? $site->domain,
             'visitor_hash' => $identity->hash(),
             'session_id' => $sessionId,
             'pathname' => $pathname,

@@ -53,6 +53,7 @@
 
     send('/api/collect', {
       domain: domain,
+      hostname: location.hostname,
       pathname: currentPath,
       referrer: document.referrer || undefined,
       utm_source: utmParam('utm_source'),

@@ -28,15 +28,17 @@ class SiteExportController extends Controller
     {
         $this->authorize('view', $site);
 
-        $window = ReportWindow::fromRequest($request);
+        $window = ReportWindow::fromRequest($request, $site);
         $filterUrl = $window->filterUrl('sites.export', $site);
         $downloadUrl = fn (string $dataset) => route('sites.export.download', [$site, $dataset] + $window->queryParams());
 
         return view('sites.export', [
             'site' => $site,
             'range' => $window->range,
+            'rangeLabel' => $window->label(),
             'from' => $window->from,
             'to' => $window->to,
+            'earliest' => $window->earliest,
             'filters' => $window->filters,
             'filterUrl' => $filterUrl,
             'downloadUrl' => $downloadUrl,
@@ -58,7 +60,7 @@ class SiteExportController extends Controller
     {
         $this->authorize('view', $site);
 
-        $window = ReportWindow::fromRequest($request);
+        $window = ReportWindow::fromRequest($request, $site);
         $filename = $window->filename($site, $dataset);
 
         return match ($dataset) {

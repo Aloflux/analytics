@@ -1,17 +1,4 @@
 @php
-    $rangeLabel = match ($range) {
-        'today' => 'Today',
-        'yesterday' => 'Yesterday',
-        '14d' => 'Last 14 days',
-        '30d' => 'Last 30 days',
-        'month' => 'This month',
-        'last_month' => 'Last month',
-        '90d' => 'Last 90 days',
-        '12m' => 'Last 12 months',
-        'custom' => $from->toFormattedDateString().' – '.$to->toFormattedDateString(),
-        default => 'Last 7 days',
-    };
-
     $periods = [
         'today' => 'Today',
         'yesterday' => 'Yesterday',
@@ -22,10 +9,12 @@
         'last_month' => 'Last month',
         '90d' => 'Last 90 days',
         '12m' => 'Last 12 months',
+        'all' => 'All time',
         'custom' => 'Custom',
     ];
 
     $segments = [
+        'hostname' => ['label' => 'Subdomain', 'empty' => 'All subdomains'],
         'path' => ['label' => 'Page', 'empty' => 'All pages'],
         'referrer' => ['label' => 'Source', 'empty' => 'All sources'],
         'device' => ['label' => 'Device', 'empty' => 'All devices'],
@@ -42,7 +31,7 @@
             <p class="mt-0.5 text-sm text-zinc-600">{{ $rangeLabel }} · {{ $from->toFormattedDateString() }} – {{ $to->toFormattedDateString() }}</p>
         </div>
         @if (count($filters) > 0)
-            <a href="{{ $filterUrl(['path' => '', 'referrer' => '', 'device' => '', 'country' => '', 'browser' => '', 'utm_source' => '']) }}" class="text-xs font-medium text-teal-700 hover:text-teal-800">
+            <a href="{{ $filterUrl(['hostname' => '', 'path' => '', 'referrer' => '', 'device' => '', 'country' => '', 'browser' => '', 'utm_source' => '']) }}" class="text-xs font-medium text-teal-700 hover:text-teal-800">
                 Clear traffic filters
             </a>
         @endif
@@ -67,11 +56,11 @@
             @endforeach
             <div>
                 <label for="from" class="block text-xs font-medium text-zinc-500">From</label>
-                <input id="from" type="date" name="from" value="{{ $from->toDateString() }}" class="mt-1 rounded-lg border-zinc-300 text-sm shadow-sm focus:border-teal-600 focus:ring-teal-600" required>
+                <input id="from" type="date" name="from" value="{{ $from->toDateString() }}" min="{{ $earliest->toDateString() }}" max="{{ now()->toDateString() }}" class="mt-1 rounded-lg border-zinc-300 text-sm shadow-sm focus:border-teal-600 focus:ring-teal-600" required>
             </div>
             <div>
                 <label for="to" class="block text-xs font-medium text-zinc-500">To</label>
-                <input id="to" type="date" name="to" value="{{ $to->toDateString() }}" class="mt-1 rounded-lg border-zinc-300 text-sm shadow-sm focus:border-teal-600 focus:ring-teal-600" required>
+                <input id="to" type="date" name="to" value="{{ $to->toDateString() }}" min="{{ $earliest->toDateString() }}" max="{{ now()->toDateString() }}" class="mt-1 rounded-lg border-zinc-300 text-sm shadow-sm focus:border-teal-600 focus:ring-teal-600" required>
             </div>
             <button type="submit" class="inline-flex items-center rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800">
                 Apply dates
@@ -85,6 +74,7 @@
 
         <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($segments as $key => $meta)
+                @continue(! isset($filterOptions[$key]))
                 <label class="block">
                     <span class="mb-1 block text-xs font-medium text-zinc-500">{{ $meta['label'] }}</span>
                     <select

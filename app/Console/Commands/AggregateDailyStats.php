@@ -25,6 +25,7 @@ class AggregateDailyStats extends Command
 
     private const DIMENSIONS = [
         'page' => 'pathname',
+        'hostname' => 'hostname',
         'referrer' => 'referrer_domain',
         'country' => 'country_code',
         'device' => 'device_type',
