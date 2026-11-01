@@ -15,12 +15,20 @@ return [
     'pageview_dedupe_seconds' => (int) env('ANALYTICS_PAGEVIEW_DEDUPE_SECONDS', 30),
 
     /*
-     * How long to keep raw per-hit rows in `events`. Daily totals in
-     * daily_stats / stat_breakdowns are kept forever. Set to 0 to keep
-     * raw pageviews forever as well (traffic filters, exports, and
-     * click-level history stay available for any date range).
+     * How long to keep raw per-hit rows in `events` (and raw custom
+     * events). Daily totals in daily_stats / stat_breakdowns are kept
+     * forever. Set to 0 to keep raw rows forever as well (traffic
+     * filters, goals, exports, and click-level history stay available
+     * for any date range).
      */
     'raw_event_retention_days' => (int) env('ANALYTICS_RAW_EVENT_RETENTION_DAYS', 0),
+
+    /*
+     * Hits are attributed to the host in the browser's Origin header.
+     * When true, requests without an Origin header (curl, server-side
+     * scripts) are dropped instead of trusting the host in the payload.
+     */
+    'strict_origin' => (bool) env('ANALYTICS_STRICT_ORIGIN', false),
 
     /*
      * Queue name used only if ingest is ever switched back to a

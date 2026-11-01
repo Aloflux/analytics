@@ -3,16 +3,18 @@
 namespace App\Services\Analytics;
 
 use App\Models\Site;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Maps the host a tracker reports to the Site that should receive the hit.
+ * Maps the host a page was served from to every Site that should count it.
  *
- * Resolution order for "shop.eu.example.com":
- *   1. a site registered exactly as shop.eu.example.com
- *   2. eu.example.com, if that site has include_subdomains on
- *   3. example.com,    if that site has include_subdomains on
- * so a dedicated subdomain site always wins over a parent catch-all.
+ * For "shop.example.com":
+ *   - a site registered exactly as shop.example.com always counts it
+ *     (a subdomain added on its own is tracked as a separate website);
+ *   - example.com also counts it, but only if that site's owner opted in
+ *     to its subdomain traffic ("all", or shop.example.com is selected).
+ * Either, both, or neither may match.
  *
  * Lookups are cached per host. Every cache key embeds a generation number
  * that is bumped whenever a site is created, edited, or deleted, so a
@@ -22,28 +24,29 @@ class CollectSiteCache
 {
     private const GENERATION_KEY = 'analytics:site-cache-generation';
 
-    public static function resolve(string $host): ?Site
+    /** @return Collection<int, Site> exact match first, then parents */
+    public static function targets(?string $host): Collection
     {
         $host = Site::normalizeDomain($host);
 
         if ($host === '') {
-            return null;
+            return collect();
         }
 
-        $key = 'analytics:site-by-host:'.self::generation().':'.$host;
+        $key = 'analytics:sites-for-host:'.self::generation().':'.$host;
         $cached = Cache::get($key);
 
-        if ($cached instanceof Site) {
-            return $cached;
+        if (is_array($cached)) {
+            return collect($cached);
         }
 
-        $site = self::lookup($host);
+        $sites = self::lookup($host);
 
-        if ($site) {
-            Cache::put($key, $site, now()->addMinutes(10));
+        if ($sites->isNotEmpty()) {
+            Cache::put($key, $sites->all(), now()->addMinutes(10));
         }
 
-        return $site;
+        return $sites;
     }
 
     public static function forget(): void
@@ -51,21 +54,16 @@ class CollectSiteCache
         Cache::forever(self::GENERATION_KEY, self::generation() + 1);
     }
 
-    private static function lookup(string $host): ?Site
+    /** @return Collection<int, Site> */
+    private static function lookup(string $host): Collection
     {
         $candidates = self::candidates($host);
-
         $sites = Site::query()->whereIn('domain', $candidates)->get()->keyBy('domain');
 
-        foreach ($candidates as $index => $candidate) {
-            $site = $sites->get($candidate);
-
-            if ($site && ($index === 0 || $site->include_subdomains)) {
-                return $site;
-            }
-        }
-
-        return null;
+        return collect($candidates)
+            ->map(fn (string $domain) => $sites->get($domain))
+            ->filter(fn (?Site $site) => $site?->coversHost($host))
+            ->values();
     }
 
     /**

@@ -98,8 +98,33 @@
         </x-card>
 
         <div class="grid gap-6 md:grid-cols-2">
-            @if ($site->include_subdomains)
+            @if ($site->includesSubdomains())
                 <x-breakdown title="Subdomains" icon="bx-sitemap" :rows="$topHostnames" :filter-url="$filterUrl" filter-key="hostname" />
+            @endif
+            @if (count($goalConversions) > 0)
+                <x-card>
+                    <div class="mb-4 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i class="bx bx-target-lock text-lg text-zinc-400"></i>
+                            <h3 class="text-sm font-semibold text-zinc-900">Goals</h3>
+                        </div>
+                        <span class="text-xs text-zinc-400">Visitors · conversion</span>
+                    </div>
+                    <ul class="space-y-1.5">
+                        @foreach ($goalConversions as $row)
+                            <li class="relative overflow-hidden rounded-lg">
+                                <div class="absolute inset-y-0 start-0 rounded-lg bg-teal-50" style="width: {{ min(100, $row->conversion_rate) }}%"></div>
+                                <div class="relative flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                                    <span class="truncate font-medium text-zinc-700" title="{{ $row->goal->match }} · {{ number_format($row->completions) }} completions">{{ $row->goal->name }}</span>
+                                    <span class="shrink-0 tabular-nums text-zinc-500">{{ number_format($row->visitors) }} · {{ $row->conversion_rate }}%</span>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </x-card>
+            @endif
+            @if (count($topEvents) > 0 || count($goalConversions) > 0)
+                <x-breakdown title="Custom events" icon="bx-pointer" :rows="$topEvents" />
             @endif
             <x-breakdown title="Top pages" icon="bx-file" :rows="$topPages" :filter-url="$filterUrl" filter-key="path" />
             <x-breakdown title="Top referrers" icon="bx-link" :rows="$topReferrers" :filter-url="$filterUrl" filter-key="referrer" />

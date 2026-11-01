@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Site;
+use App\Services\Analytics\GoalStats;
 use App\Services\Analytics\ReportWindow;
 use App\Services\Analytics\StatsRepository;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SiteController extends Controller
@@ -38,21 +41,20 @@ class SiteController extends Controller
                 'required', 'string', 'max:255', 'unique:sites,domain',
                 'regex:/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/',
             ],
-            'include_subdomains' => ['boolean'],
             'timezone' => ['required', 'string', 'timezone'],
         ], [
             'domain.regex' => 'Enter a domain or subdomain such as example.com or blog.example.com.',
             'domain.unique' => 'This domain is already being tracked.',
         ]);
 
-        $validated['include_subdomains'] = $request->boolean('include_subdomains');
+        $validated += $this->subdomainSettings($request, $validated['domain']);
 
         $site = $request->user()->sites()->create($validated);
 
         return redirect()->route('sites.show', $site)->with('status', 'Site added. Install the tracking snippet to start collecting data.');
     }
 
-    public function show(Request $request, Site $site, StatsRepository $stats): View
+    public function show(Request $request, Site $site, StatsRepository $stats, GoalStats $goalStats): View
     {
         $this->authorize('view', $site);
 
@@ -62,6 +64,8 @@ class SiteController extends Controller
         $range = $window->range;
         $filters = $window->filters;
         $filterUrl = $window->filterUrl('sites.show', $site);
+
+        $overview = $stats->overview($site, $from, $to, $filters);
 
         return view('sites.show', [
             'site' => $site,
@@ -73,14 +77,16 @@ class SiteController extends Controller
             'filters' => $filters,
             'filterUrl' => $filterUrl,
             'exportUrl' => $window->url('sites.export', $site),
-            'overview' => $stats->overview($site, $from, $to, $filters),
+            'overview' => $overview,
+            'goalConversions' => $goalStats->conversions($site, $from, $to, $filters, (int) $overview['visitors']),
+            'topEvents' => $goalStats->topEvents($site, $from, $to, $filters),
             'timeseries' => $stats->timeseries($site, $from, $to, $filters),
             'topPages' => $stats->breakdown($site, 'page', $from, $to, filters: $filters),
             'topReferrers' => $stats->breakdown($site, 'referrer', $from, $to, filters: $filters),
             'topCountries' => $stats->breakdown($site, 'country', $from, $to, filters: $filters),
             'topDevices' => $stats->breakdown($site, 'device', $from, $to, filters: $filters),
             'topBrowsers' => $stats->breakdown($site, 'browser', $from, $to, filters: $filters),
-            'topHostnames' => $site->include_subdomains
+            'topHostnames' => $site->includesSubdomains()
                 ? $stats->breakdown($site, 'hostname', $from, $to, filters: $filters)
                 : [],
             'filterOptions' => [
@@ -90,7 +96,7 @@ class SiteController extends Controller
                 'country' => $stats->breakdown($site, 'country', $from, $to, 25),
                 'browser' => $stats->breakdown($site, 'browser', $from, $to, 25),
                 'utm_source' => $stats->breakdown($site, 'utm_source', $from, $to, 25),
-                ...($site->include_subdomains
+                ...($site->includesSubdomains()
                     ? ['hostname' => $stats->breakdown($site, 'hostname', $from, $to, 25)]
                     : []),
             ],
@@ -102,7 +108,18 @@ class SiteController extends Controller
     {
         $this->authorize('update', $site);
 
-        return view('sites.edit', compact('site'));
+        return view('sites.edit', [
+            'site' => $site,
+            'goals' => $site->goals()->orderBy('name')->get(),
+            'knownSubdomains' => $site->knownSubdomains(),
+            'parentSites' => $site->parentSitesCountingThis(),
+            'recentEventNames' => $site->customEvents()
+                ->where('occurred_at', '>=', now()->subDays(30))
+                ->distinct()
+                ->orderBy('name')
+                ->limit(50)
+                ->pluck('name'),
+        ]);
     }
 
     public function update(Request $request, Site $site): RedirectResponse
@@ -111,11 +128,10 @@ class SiteController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'include_subdomains' => ['boolean'],
             'timezone' => ['required', 'string', 'timezone'],
         ]);
 
-        $validated['include_subdomains'] = $request->boolean('include_subdomains');
+        $validated += $this->subdomainSettings($request, $site->domain);
 
         $site->update($validated);
 
@@ -129,5 +145,73 @@ class SiteController extends Controller
         $site->delete();
 
         return redirect()->route('sites.index')->with('status', 'Site removed.');
+    }
+
+    /**
+     * Subdomain mode plus the hosts picked for "selected". Hosts come from
+     * the checkbox list (included_subdomains[]) and a free-text field
+     * (included_subdomains_extra: "blog, shop.example.com"); a bare label
+     * like "blog" is expanded to blog.<domain>.
+     *
+     * @return array{subdomain_mode: string, included_subdomains: array<int, string>|null}
+     */
+    private function subdomainSettings(Request $request, string $domain): array
+    {
+        $request->validate([
+            'subdomain_mode' => ['nullable', Rule::in([Site::SUBDOMAINS_NONE, Site::SUBDOMAINS_ALL, Site::SUBDOMAINS_SELECTED])],
+            'included_subdomains' => ['nullable', 'array', 'max:100'],
+            'included_subdomains.*' => ['string', 'max:255'],
+            'included_subdomains_extra' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $mode = $request->input('subdomain_mode') ?: Site::SUBDOMAINS_NONE;
+
+        if ($mode !== Site::SUBDOMAINS_SELECTED) {
+            return ['subdomain_mode' => $mode, 'included_subdomains' => null];
+        }
+
+        $raw = array_merge(
+            (array) $request->input('included_subdomains', []),
+            preg_split('/[\s,]+/', (string) $request->input('included_subdomains_extra'), -1, PREG_SPLIT_NO_EMPTY),
+        );
+
+        $hosts = [];
+        $invalid = [];
+
+        foreach ($raw as $value) {
+            $host = Site::normalizeDomain($value);
+
+            if ($host !== '' && ! str_contains($host, '.')) {
+                $host .= '.'.$domain;
+            }
+
+            if ($host === '') {
+                continue;
+            }
+
+            if (! str_ends_with($host, '.'.$domain) || ! preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/', $host)) {
+                $invalid[] = $value;
+
+                continue;
+            }
+
+            $hosts[$host] = $host;
+        }
+
+        if ($invalid !== []) {
+            throw ValidationException::withMessages([
+                'included_subdomains' => 'Not a subdomain of '.$domain.': '.implode(', ', $invalid).'.',
+            ]);
+        }
+
+        if ($hosts === []) {
+            throw ValidationException::withMessages([
+                'included_subdomains' => 'Pick at least one subdomain, or choose "All subdomains".',
+            ]);
+        }
+
+        sort($hosts);
+
+        return ['subdomain_mode' => $mode, 'included_subdomains' => array_values($hosts)];
     }
 }

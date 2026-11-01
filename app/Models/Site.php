@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Analytics\CollectSiteCache;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,11 +15,30 @@ class Site extends Model
     /** @use HasFactory<\Database\Factories\SiteFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'domain', 'include_subdomains', 'timezone'];
+    public const SUBDOMAINS_NONE = 'none';
+    public const SUBDOMAINS_ALL = 'all';
+    public const SUBDOMAINS_SELECTED = 'selected';
+
+    protected $fillable = ['name', 'domain', 'subdomain_mode', 'included_subdomains', 'timezone'];
+
+    protected $attributes = [
+        'subdomain_mode' => self::SUBDOMAINS_NONE,
+    ];
 
     protected $casts = [
-        'include_subdomains' => 'boolean',
+        'included_subdomains' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => CollectSiteCache::forget());
+        static::deleted(fn () => CollectSiteCache::forget());
+
+        static::creating(function (Site $site) {
+            $site->public_id ??= (string) Str::ulid()->toBase32();
+            $site->public_id = substr($site->public_id, -10);
+        });
+    }
 
     /**
      * Reduce whatever the user (or tracker) supplied to a bare lowercase
@@ -39,8 +59,16 @@ class Site extends Model
     }
 
     /**
-     * Whether $host is this site's domain or (when subdomains are
-     * included) any subdomain of it.
+     * Whether this site collects traffic from any of its subdomains.
+     */
+    public function includesSubdomains(): bool
+    {
+        return in_array($this->subdomain_mode, [self::SUBDOMAINS_ALL, self::SUBDOMAINS_SELECTED], true);
+    }
+
+    /**
+     * Whether $host is this site's domain, or a subdomain the owner has
+     * opted in to counting here ("all", or listed under "selected").
      */
     public function coversHost(?string $host): bool
     {
@@ -50,19 +78,61 @@ class Site extends Model
             return false;
         }
 
-        return $host === $this->domain
-            || ($this->include_subdomains && str_ends_with($host, '.'.$this->domain));
+        if ($host === $this->domain) {
+            return true;
+        }
+
+        if (! str_ends_with($host, '.'.$this->domain)) {
+            return false;
+        }
+
+        return match ($this->subdomain_mode) {
+            self::SUBDOMAINS_ALL => true,
+            self::SUBDOMAINS_SELECTED => in_array($host, $this->included_subdomains ?? [], true),
+            default => false,
+        };
     }
 
-    protected static function booted(): void
+    /**
+     * Other sites owned by the same user that are subdomains of this one,
+     * offered as choices for "selected" mode.
+     *
+     * @return \Illuminate\Support\Collection<int, string>
+     */
+    public function knownSubdomains()
     {
-        static::saved(fn () => \App\Services\Analytics\CollectSiteCache::forget());
-        static::deleted(fn () => \App\Services\Analytics\CollectSiteCache::forget());
+        return self::query()
+            ->where('user_id', $this->user_id)
+            ->where('domain', 'like', '%.'.$this->domain)
+            ->orderBy('domain')
+            ->pluck('domain')
+            ->merge($this->included_subdomains ?? [])
+            ->unique()
+            ->sort()
+            ->values();
+    }
 
-        static::creating(function (Site $site) {
-            $site->public_id ??= (string) Str::ulid()->toBase32();
-            $site->public_id = substr($site->public_id, -10);
-        });
+    /**
+     * Parent sites (same owner) that also count this site's traffic.
+     *
+     * @return \Illuminate\Support\Collection<int, Site>
+     */
+    public function parentSitesCountingThis()
+    {
+        $labels = explode('.', $this->domain);
+        $parents = [];
+
+        while (count($labels) > 2) {
+            array_shift($labels);
+            $parents[] = implode('.', $labels);
+        }
+
+        return self::query()
+            ->where('user_id', $this->user_id)
+            ->whereIn('domain', $parents)
+            ->get()
+            ->filter(fn (Site $parent) => $parent->coversHost($this->domain))
+            ->values();
     }
 
     public function user(): BelongsTo
@@ -78,6 +148,16 @@ class Site extends Model
     public function dailyStats(): HasMany
     {
         return $this->hasMany(DailyStat::class);
+    }
+
+    public function goals(): HasMany
+    {
+        return $this->hasMany(Goal::class);
+    }
+
+    public function customEvents(): HasMany
+    {
+        return $this->hasMany(CustomEvent::class);
     }
 
     public function statBreakdowns(): HasMany

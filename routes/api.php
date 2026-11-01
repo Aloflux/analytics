@@ -5,8 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 // Public, unauthenticated, CORS-open ingestion endpoints hit by the
 // tracking snippet embedded on customer sites. No auth is possible here —
-// the site's `domain` field plus a rate limiter is the only gate.
+// hits are routed by the page's Origin host (see CollectController) and
+// rate limited.
 Route::middleware('throttle:analytics-ingest')->group(function () {
     Route::post('/collect', [CollectController::class, 'store']);
     Route::post('/collect/duration', [CollectController::class, 'duration']);
+    Route::post('/collect/event', [CollectController::class, 'event']);
 });

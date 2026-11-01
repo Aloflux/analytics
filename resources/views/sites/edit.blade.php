@@ -2,6 +2,8 @@
     <x-slot name="title">Settings · {{ $site->name }}</x-slot>
 
     <x-page width="max-w-xl">
+        <x-flash />
+
         <div>
             <a href="{{ route('sites.show', $site) }}" class="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900">
                 <i class="bx bx-left-arrow-alt text-base"></i>
@@ -9,6 +11,12 @@
             </a>
             <h1 class="mt-3 text-2xl font-semibold tracking-tight text-zinc-900">Site settings</h1>
             <p class="mt-1 text-sm text-zinc-500">{{ $site->domain }}</p>
+            @if ($parentSites->isNotEmpty())
+                <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800">
+                    <i class="bx bx-git-merge text-sm"></i>
+                    Visits here also count in {{ $parentSites->pluck('domain')->join(', ', ' and ') }}
+                </p>
+            @endif
         </div>
 
         <x-card>
@@ -22,17 +30,7 @@
                     <x-input-error :messages="$errors->get('name')" class="mt-2" />
                 </div>
 
-                <div>
-                    <input type="hidden" name="include_subdomains" value="0" />
-                    <label class="flex items-start gap-3">
-                        <input type="checkbox" name="include_subdomains" value="1" class="mt-0.5 rounded border-zinc-300 text-teal-600 shadow-sm focus:ring-teal-600" @checked(old('include_subdomains', $site->include_subdomains)) />
-                        <span>
-                            <span class="block text-sm font-medium text-zinc-700">Include subdomains</span>
-                            <span class="mt-0.5 block text-xs text-zinc-400">Also count visits to any subdomain (blog.…, shop.…) in this site, with a per-subdomain breakdown. Moving between subdomains is not counted as a referral.</span>
-                        </span>
-                    </label>
-                    <x-input-error :messages="$errors->get('include_subdomains')" class="mt-2" />
-                </div>
+                @include('sites.partials.subdomain-settings', ['site' => $site, 'knownSubdomains' => $knownSubdomains])
 
                 <div>
                     <x-input-label for="timezone" value="Timezone" />
@@ -44,6 +42,71 @@
                     <x-primary-button>Save</x-primary-button>
                 </div>
             </form>
+        </x-card>
+
+        <x-card>
+            <h2 class="text-sm font-semibold text-zinc-900">Goals</h2>
+            <p class="mt-1 text-sm text-zinc-500">Conversions shown on the dashboard: a custom event, or reaching a page.</p>
+
+            @if ($goals->isNotEmpty())
+                <ul class="mt-4 divide-y divide-zinc-100 rounded-lg ring-1 ring-zinc-200">
+                    @foreach ($goals as $goal)
+                        <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                            <div class="min-w-0">
+                                <p class="truncate font-medium text-zinc-800">{{ $goal->name }}</p>
+                                <p class="truncate text-xs text-zinc-500">
+                                    {{ $goal->type === 'page' ? 'Pageview' : 'Event' }} · <code>{{ $goal->match }}</code>
+                                </p>
+                            </div>
+                            <form method="POST" action="{{ route('sites.goals.destroy', [$site, $goal]) }}">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-xs font-medium text-zinc-500 hover:text-red-700">Remove</button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
+            <form method="POST" action="{{ route('sites.goals.store', $site) }}" class="mt-4 space-y-3" x-data="{ type: @js(old('type', 'event')) }">
+                @csrf
+                <div class="grid gap-3 sm:grid-cols-[8rem_1fr]">
+                    <div>
+                        <x-input-label for="goal_type" value="Type" />
+                        <select id="goal_type" name="type" x-model="type" class="mt-1 block w-full rounded-lg border-zinc-300 text-sm shadow-sm focus:border-teal-600 focus:ring-teal-600">
+                            <option value="event">Event</option>
+                            <option value="page">Pageview</option>
+                        </select>
+                    </div>
+                    <div>
+                        <x-input-label for="goal_match" x-text="type === 'page' ? 'Page path' : 'Event name'" value="Event name" />
+                        <x-text-input id="goal_match" name="match" type="text" class="mt-1 block w-full" value="{{ old('match') }}" list="recent-event-names" x-bind:placeholder="type === 'page' ? '/thank-you or /docs/*' : 'Signup'" required />
+                        <datalist id="recent-event-names">
+                            @foreach ($recentEventNames as $eventName)
+                                <option value="{{ $eventName }}"></option>
+                            @endforeach
+                        </datalist>
+                    </div>
+                </div>
+                <div>
+                    <x-input-label for="goal_name" value="Label (optional)" />
+                    <x-text-input id="goal_name" name="name" type="text" class="mt-1 block w-full" value="{{ old('name') }}" />
+                </div>
+                <x-input-error :messages="$errors->goal->all()" class="mt-1" />
+                <div class="flex justify-end">
+                    <x-secondary-button type="submit">Add goal</x-secondary-button>
+                </div>
+            </form>
+
+            <details class="mt-4 text-sm text-zinc-600">
+                <summary class="cursor-pointer font-medium text-zinc-700">Sending custom events</summary>
+                <div class="mt-2 space-y-2">
+                    <p>From JavaScript, after the tracking snippet:</p>
+                    <pre class="overflow-x-auto rounded-lg bg-zinc-950 px-3 py-2 text-xs text-zinc-100"><code>analytics.track('Signup', { plan: 'pro' })</code></pre>
+                    <p>Or with no code, on any clickable element:</p>
+                    <pre class="overflow-x-auto rounded-lg bg-zinc-950 px-3 py-2 text-xs text-zinc-100"><code>&lt;button data-analytics-event="Signup" data-analytics-prop-plan="pro"&gt;</code></pre>
+                </div>
+            </details>
         </x-card>
 
         <x-card class="ring-red-100">

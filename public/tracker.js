@@ -69,6 +69,7 @@
 
     sendBeacon('/api/collect/duration', {
       domain: domain,
+      hostname: location.hostname,
       pathname: currentPath,
       duration: duration,
     });
@@ -97,6 +98,55 @@
     if (document.visibilityState === 'hidden') reportDuration();
   });
   window.addEventListener('pagehide', reportDuration);
+
+  // Custom events: analytics.track('Signup', { plan: 'pro' }).
+  // Calls made before this script loaded are queued on window.analytics.q
+  // by the optional stub: window.analytics = window.analytics || { q: [],
+  // track: function () { this.q.push(arguments); } };
+  function track(name, props) {
+    if (typeof name !== 'string' || !name.trim()) return;
+
+    var clean;
+    if (props && typeof props === 'object') {
+      clean = {};
+      Object.keys(props).slice(0, 10).forEach(function (key) {
+        var value = props[key];
+        if (value === null || ['string', 'number', 'boolean'].indexOf(typeof value) !== -1) {
+          clean[key] = value;
+        }
+      });
+    }
+
+    sendBeacon('/api/collect/event', {
+      domain: domain,
+      hostname: location.hostname,
+      pathname: location.pathname,
+      name: name.trim().slice(0, 120),
+      props: clean,
+    });
+  }
+
+  var queued = (window.analytics && window.analytics.q) || [];
+  window.analytics = { track: track };
+  queued.forEach(function (args) { track.apply(null, args); });
+
+  // No-code events: <button data-analytics-event="Signup"
+  //   data-analytics-prop-plan="pro">. Uses capture so it still fires
+  // when the click handler navigates away (the beacon survives unload).
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-analytics-event]') : null;
+    if (!el) return;
+
+    var props = {};
+    for (var i = 0; i < el.attributes.length; i++) {
+      var attr = el.attributes[i];
+      if (attr.name.indexOf('data-analytics-prop-') === 0) {
+        props[attr.name.slice('data-analytics-prop-'.length)] = attr.value;
+      }
+    }
+
+    track(el.getAttribute('data-analytics-event'), props);
+  }, true);
 
   trackPageview();
 })();

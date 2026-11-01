@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CustomEvent;
 use App\Models\Event;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -24,4 +25,6 @@ Schedule::call(function () {
         ->where('occurred_at', '<', now()->subDays($days))
         ->chunkById(1000, fn ($events) => Event::destroy($events->pluck('id')))
     ;
+
+    CustomEvent::query()->where('occurred_at', '<', now()->subDays($days))->delete();
 })->dailyAt('01:00')->name('analytics:prune-events');

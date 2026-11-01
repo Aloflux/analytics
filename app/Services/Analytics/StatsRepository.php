@@ -342,6 +342,15 @@ class StatsRepository
             ->keyBy(fn ($row) => Carbon::parse($row->date)->toDateString());
     }
 
+    /**
+     * Raw pageview rows in the range with the dashboard's traffic filters
+     * applied. Used by GoalStats to scope conversions to the same segment.
+     */
+    public function filteredEvents(Site $site, Carbon $from, Carbon $to, array $filters = []): Builder
+    {
+        return $this->eventsInRange($site, $from, $to, $filters);
+    }
+
     private function eventsInRange(Site $site, Carbon $from, Carbon $to, array $filters = []): Builder
     {
         $query = DB::table('events')

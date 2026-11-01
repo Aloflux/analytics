@@ -28,17 +28,7 @@
                     <x-input-error :messages="$errors->get('domain')" class="mt-2" />
                 </div>
 
-                <div>
-                    <input type="hidden" name="include_subdomains" value="0" />
-                    <label class="flex items-start gap-3">
-                        <input type="checkbox" name="include_subdomains" value="1" class="mt-0.5 rounded border-zinc-300 text-teal-600 shadow-sm focus:ring-teal-600" @checked(old('include_subdomains', false)) />
-                        <span>
-                            <span class="block text-sm font-medium text-zinc-700">Include subdomains</span>
-                            <span class="mt-0.5 block text-xs text-zinc-400">Also count visits to any subdomain (blog.…, shop.…) in this site, with a per-subdomain breakdown. Moving between subdomains is not counted as a referral.</span>
-                        </span>
-                    </label>
-                    <x-input-error :messages="$errors->get('include_subdomains')" class="mt-2" />
-                </div>
+                @include('sites.partials.subdomain-settings', [])
 
                 <div>
                     <x-input-label for="timezone" value="Timezone" />

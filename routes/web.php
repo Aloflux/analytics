@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\GoalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SiteExportController;
@@ -14,6 +15,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/sites/{site}/export', [SiteExportController::class, 'show'])->name('sites.export');
     Route::get('/sites/{site}/export/{dataset}', [SiteExportController::class, 'download'])->name('sites.export.download');
     Route::resource('sites', SiteController::class);
+    Route::post('/sites/{site}/goals', [GoalController::class, 'store'])->name('sites.goals.store');
+    Route::delete('/sites/{site}/goals/{goal}', [GoalController::class, 'destroy'])->name('sites.goals.destroy');
 });
 
 Route::middleware('auth')->group(function () {

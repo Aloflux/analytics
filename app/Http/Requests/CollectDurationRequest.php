@@ -15,6 +15,7 @@ class CollectDurationRequest extends FormRequest
     {
         return [
             'domain' => ['required', 'string', 'max:255'],
+            'hostname' => ['nullable', 'string', 'max:255'],
             'pathname' => ['required', 'string', 'max:2048'],
             'duration' => ['required', 'integer', 'min:0', 'max:86400'],
         ];

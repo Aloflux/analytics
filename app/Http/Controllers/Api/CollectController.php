@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CollectDurationRequest;
+use App\Http\Requests\CollectEventRequest;
 use App\Http\Requests\CollectHitRequest;
+use App\Jobs\RecordCustomEvent;
 use App\Jobs\RecordHit;
 use App\Jobs\UpdateHitDuration;
 use App\Models\Site;
@@ -13,52 +15,52 @@ use App\Services\Analytics\CountryCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 
 /**
- * Public, unauthenticated ingestion endpoint hit by the tracking snippet on
- * every tracked site. Site lookup stays on the request; enrichment runs
- * with dispatchSync so a hit is written before 204 is returned. That way
- * production records visits without a queue worker, even if
- * QUEUE_CONNECTION is still database.
+ * Public, unauthenticated ingestion endpoints hit by the tracking snippet on
+ * every tracked site. Enrichment runs with dispatchSync so a hit is written
+ * before 204 is returned. That way production records visits without a
+ * queue worker, even if QUEUE_CONNECTION is still database.
+ *
+ * Which sites receive a hit is decided by the host the page was served
+ * from — taken from the browser-set Origin header when present, so a page
+ * on another domain that copies the snippet cannot inject traffic. See
+ * CollectSiteCache for how one host can feed a subdomain site and its
+ * opted-in parent at the same time.
  */
 class CollectController extends Controller
 {
     public function store(CollectHitRequest $request): Response
     {
-        $site = $this->resolveSite($request->string('domain')->toString());
+        [$host, $sites] = $this->targets($request);
+        $now = CarbonImmutable::now();
 
-        if (! $site) {
-            return response()->noContent();
+        foreach ($sites as $site) {
+            RecordHit::dispatchSync(
+                siteId: $site->id,
+                ip: $request->ip(),
+                userAgent: (string) $request->userAgent(),
+                pathname: $request->string('pathname')->toString(),
+                referrerDomain: $this->externalReferrerDomain($request->input('referrer'), $site),
+                utmSource: $request->input('utm_source'),
+                utmMedium: $request->input('utm_medium'),
+                utmCampaign: $request->input('utm_campaign'),
+                durationSeconds: null,
+                occurredAt: $now,
+                countryCode: $this->requestCountry($request),
+                hostname: $host,
+            );
         }
-
-        // The page's real host (sent by the tracker) when it belongs to this
-        // site; otherwise fall back to the site's own domain.
-        $hostname = Site::normalizeDomain($request->input('hostname') ?: $request->input('domain'));
-        $hostname = $site->coversHost($hostname) ? $hostname : $site->domain;
-
-        RecordHit::dispatchSync(
-            siteId: $site->id,
-            ip: $request->ip(),
-            userAgent: (string) $request->userAgent(),
-            pathname: $request->string('pathname')->toString(),
-            referrerDomain: $this->externalReferrerDomain($request->input('referrer'), $site),
-            utmSource: $request->input('utm_source'),
-            utmMedium: $request->input('utm_medium'),
-            utmCampaign: $request->input('utm_campaign'),
-            durationSeconds: null,
-            occurredAt: CarbonImmutable::now(),
-            countryCode: $this->requestCountry($request),
-            hostname: $hostname,
-        );
 
         return response()->noContent();
     }
 
     public function duration(CollectDurationRequest $request): Response
     {
-        $site = $this->resolveSite($request->string('domain')->toString());
+        [, $sites] = $this->targets($request);
 
-        if ($site) {
+        foreach ($sites as $site) {
             UpdateHitDuration::dispatchSync(
                 siteId: $site->id,
                 ip: $request->ip(),
@@ -71,14 +73,67 @@ class CollectController extends Controller
         return response()->noContent();
     }
 
-    private function resolveSite(string $domain): ?Site
+    public function event(CollectEventRequest $request): Response
     {
-        return CollectSiteCache::resolve($domain);
+        [$host, $sites] = $this->targets($request);
+        $now = CarbonImmutable::now();
+
+        foreach ($sites as $site) {
+            RecordCustomEvent::dispatchSync(
+                siteId: $site->id,
+                ip: $request->ip(),
+                userAgent: (string) $request->userAgent(),
+                name: trim($request->string('name')->toString()),
+                pathname: $request->string('pathname')->toString(),
+                props: $request->props(),
+                hostname: $host,
+                occurredAt: $now,
+            );
+        }
+
+        return response()->noContent();
+    }
+
+    /**
+     * @return array{0: string, 1: Collection<int, Site>}
+     */
+    private function targets(Request $request): array
+    {
+        $host = $this->pageHost($request);
+
+        return [$host ?? '', $host ? CollectSiteCache::targets($host) : collect()];
+    }
+
+    /**
+     * The host the tracked page lives on, or null when the hit must be
+     * dropped. Browsers always send Origin on these cross-site POSTs (fetch
+     * and sendBeacon alike) and page scripts cannot change it, so it wins
+     * over anything in the payload. Without Origin (server-side calls,
+     * very old browsers) the payload is used unless strict mode is on.
+     */
+    private function pageHost(Request $request): ?string
+    {
+        $origin = $request->headers->get('Origin');
+
+        if ($origin !== null && $origin !== '') {
+            $host = parse_url($origin, PHP_URL_HOST);
+
+            // "null" origins come from sandboxed iframes, file:// pages, etc.
+            return is_string($host) && $host !== '' ? Site::normalizeDomain($host) : null;
+        }
+
+        if (config('analytics.strict_origin')) {
+            return null;
+        }
+
+        $host = Site::normalizeDomain($request->input('hostname') ?: $request->input('domain'));
+
+        return $host !== '' ? $host : null;
     }
 
     /**
      * Referrer host, or null when the visitor came from inside the site
-     * (including sibling subdomains when the site covers subdomains).
+     * (including opted-in subdomains).
      */
     private function externalReferrerDomain(?string $referrer, Site $site): ?string
     {
