@@ -67,15 +67,73 @@ class SuperAdminTest extends TestCase
             ->assertSee('Database');
     }
 
-    public function test_super_admin_cannot_open_other_users_sites(): void
+    public function test_super_admin_is_kept_out_of_all_sites(): void
     {
-        $site = Site::factory()->create();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_super_admin' => true])->save();
+        $othersSite = Site::factory()->create();
+        $ownSite = Site::factory()->for($admin)->create();
+
+        foreach ([$othersSite, $ownSite] as $site) {
+            $this->actingAs($admin)->get(route('sites.show', $site))->assertRedirect(route('admin.home'));
+            $this->actingAs($admin)->get(route('sites.errors', $site))->assertRedirect(route('admin.home'));
+            $this->actingAs($admin)->patch(route('sites.update', $site), ['name' => 'x'])->assertForbidden();
+            $this->actingAs($admin)->delete(route('sites.destroy', $site))->assertForbidden();
+        }
+
+        $this->actingAs($admin)->get(route('sites.index'))->assertRedirect(route('admin.home'));
+        $this->actingAs($admin)->post(route('sites.store'), ['name' => 'x', 'domain' => 'x.com', 'timezone' => 'UTC'])->assertForbidden();
+        $this->assertSame(2, Site::count());
+
+        // The policy agrees, so nothing else can slip through.
+        $this->assertFalse($admin->can('view', $ownSite));
+        $this->assertFalse($admin->can('create', Site::class));
+    }
+
+    public function test_dashboard_sends_each_role_home(): void
+    {
         $admin = User::factory()->create();
         $admin->forceFill(['is_super_admin' => true])->save();
 
-        $this->actingAs($admin)->get(route('sites.show', $site))->assertForbidden();
-        $this->actingAs($admin)->get(route('sites.edit', $site))->assertForbidden();
-        $this->actingAs($admin)->get(route('sites.errors', $site))->assertForbidden();
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertRedirect(route('sites.index'));
+        $this->actingAs($admin)->get(route('dashboard'))->assertRedirect(route('admin.home'));
+    }
+
+    public function test_admin_home_shows_accounts_and_platform_totals(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_super_admin' => true])->save();
+        User::factory()->count(3)->create();
+        Site::factory()->create(['domain' => 'private-customer.example']);
+
+        $this->actingAs($admin)->get(route('admin.home'))
+            ->assertOk()
+            ->assertSee('Sign-ups')
+            ->assertSee('Sites tracked')
+            ->assertSee('Overview')
+            ->assertDontSee('Add site')
+            ->assertDontSee('private-customer.example');
+
+        $this->actingAs(User::factory()->create())->get(route('admin.home'))->assertForbidden();
+    }
+
+    public function test_system_page_does_not_list_sites(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_super_admin' => true])->save();
+        Site::factory()->create(['domain' => 'private-customer.example']);
+
+        $this->actingAs($admin)->get(route('system'))->assertOk()->assertDontSee('private-customer.example');
+    }
+
+    public function test_promoting_a_site_owner_warns_that_sites_are_hidden(): void
+    {
+        $user = User::factory()->create(['email' => 'owner@example.com']);
+        Site::factory()->for($user)->create();
+
+        $this->artisan('create:super-admin', ['--email' => 'owner@example.com', '--no-interaction' => true])
+            ->expectsOutputToContain('owns 1 site')
+            ->assertSuccessful();
     }
 
     public function test_exceptions_are_recorded_and_grouped(): void

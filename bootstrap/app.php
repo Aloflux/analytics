@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
         $middleware->web(append: [\App\Http\Middleware\SignOutSuspendedUsers::class]);
+        $middleware->alias(['members' => \App\Http\Middleware\KeepSuperAdminsOutOfSites::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Keep a copy of every reported exception for the System page.

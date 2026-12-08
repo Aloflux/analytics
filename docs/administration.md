@@ -1,16 +1,27 @@
 # Administration
 
+## Roles
+
+There are two kinds of account, and they don't overlap.
+
+| | Regular user | Super admin |
+| --- | --- | --- |
+| **Job** | Runs their own sites | Runs the platform: accounts and system health |
+| **Lands on** | All sites | Admin → Overview |
+| **Sidebar** | All sites, Add site, their sites (Dashboard, Errors, Uptime, Alerts, Export, Settings) | Overview, Users, Activity log, System |
+| **Sites** | Add, edit and delete their own; dashboards, filters, goals, events, export | None. Can't own, open, create or change any site |
+| **Monitoring** | Error tracking, uptime, alert rules and emails for their sites | Platform health and this app's own exceptions |
+| **Accounts** | Their own profile, password and account deletion | Every account: create, edit, suspend, export, delete data, delete ([below](#user-management)) |
+| **Can see** | Only their own sites | Account details and, per user, each site's domain and data totals (read-only). Never site dashboards or analytics |
+| **Created by** | Signing up, or a super admin's invite | The console only (`create:super-admin`) |
+
+The account menu shows a **Super admin** badge. If you need to track your own sites as well, use a separate regular account.
+
 ## Super admins
 
-A super admin manages **user accounts and the data they own**. It is not a way into other people's sites: site dashboards, errors, uptime, alerts and settings stay private to each site's owner, and a super admin gets the same `403` as anyone else there.
+A super admin is kept out of the site area entirely. Opening any `/sites/…` page redirects to Admin → Overview, and any site action (create, update, delete, goals, alerts, …) is refused with `403`. `SitePolicy` refuses super admins too, so the rule holds wherever sites are authorized.
 
-A super admin can:
-
-- manage every account on **Admin → Users** ([below](#user-management))
-- open the **System** page ([below](#system-page))
-- use their own sites like any other user
-
-The account menu shows a **Super admin** badge.
+If an existing user who owns sites is promoted, those sites stay in the database and keep collecting data. They are hidden from the account while it is an admin and come back if admin rights are revoked. `create:super-admin` warns about this when promoting.
 
 ### `php artisan create:super-admin`
 
@@ -33,6 +44,19 @@ php artisan create:super-admin --email=ada@example.com --revoke                #
 
 The `is_super_admin` flag can only be set from the console. It is not mass-assignable, so the profile form or a crafted request cannot grant it.
 
+## Admin overview
+
+`/admin` is the super admin's home page. Everything on it is aggregated; no individual site is shown.
+
+| Section | Contents |
+| --- | --- |
+| Accounts | Users, new in the last 7 and 30 days, active (signed in) in the last 30 days, suspended, unverified. Suspended and unverified link to the filtered user list. |
+| Sign-ups | New accounts per day over the last 30 days |
+| Newest accounts | The five most recent sign-ups |
+| Platform | Sites tracked, sites down now, pageviews and JavaScript errors received today, database size, and the health checks with an overall status |
+| App exceptions | The latest unresolved server exceptions |
+| Recent admin activity | The latest entries from the activity log |
+
 ## User management
 
 **Admin → Users** (`/admin/users`) lists every account with its status, number of sites, last sign-in and join date. Filter by **Active**, **Suspended**, **Unverified** or **Super admins**, and search by name or email.
@@ -46,9 +70,10 @@ The `is_super_admin` flag can only be set from the console. It is not mass-assig
 | Section | What it does |
 | --- | --- |
 | Header actions | **Send password reset** emails a reset link. **Export data** downloads a JSON file with the account, its sites' settings, goals, alert rules and daily totals. Raw pageview rows are not included; the owner can export them from each site's Export page. |
-| Sites and data | Each site with the pageviews, JavaScript errors and uptime checks stored for it, and its last pageview. **Clear data** deletes everything collected for the site (traffic, custom events, errors, uptime history) and keeps the site, its snippet, goals and alert rules. **Delete site** removes the site and all its data. There is no link into the dashboard. |
+| Sites and data | Read-only. Each site's domain with the pageviews, JavaScript errors and uptime checks stored for it, and its last pageview. No per-site actions and no link into the dashboard. |
 | Account details | Edit name and email, and mark the email verified or unverified. |
 | Access | **Suspend** (with an optional reason, shown only to admins) or **Reactivate**. |
+| Delete collected data | Deletes everything tracked for all the account's sites (traffic, custom events, JavaScript errors, uptime history) and keeps the account and its site settings, so tracking continues from zero. For a reset the user asked for. You must type the account's email to confirm. |
 | Delete account | Deletes the account, all its sites and all their data. You must type the account's email to confirm. |
 | Admin activity | The audit trail for this account (see below). |
 
@@ -66,22 +91,22 @@ Reactivating restores access immediately.
 
 You cannot suspend or delete **your own account** or **another super admin** from the web UI. To remove a super admin, revoke the flag from the console first (`php artisan create:super-admin --email=… --revoke`). Promoting someone to super admin is also console-only.
 
-### Audit trail
+## Activity log
 
-Every admin action (create, update, suspend, reactivate, password reset, export, clear site data, delete site, delete account) is written to `admin_activities` with the admin, the time and the IP address. The entry keeps the account's email as text, so it still reads correctly after the account is deleted.
+Every admin action (create, update, suspend, reactivate, password reset, export, delete collected data, delete account) is written to `admin_activities` with the admin, the time and the IP address. The entry keeps the account's email as text, so it still reads correctly after the account is deleted.
+
+**Admin → Activity log** (`/admin/activity`) lists every entry, newest first, filterable by account email, action and admin. Each user's page also shows the entries for that account.
 
 ## System page
 
-`/system` is visible to super admins only.
+`/admin/system` covers the platform itself. It doesn't list individual sites.
 
 | Section | Contents |
 | --- | --- |
 | Status badge | All systems normal / Needs attention / Degraded, from the checks below |
-| Totals | Users, sites, sites currently down, pageviews today, distinct exceptions seen in 24 hours |
 | Health checks | See below |
-| All sites, last 24 hours | Hourly pageviews against JavaScript errors across every site |
+| Ingestion, last 24 hours | Pageviews and JavaScript errors received per hour, all sites combined |
 | Application exceptions | This app's own server errors (see below) |
-| All sites | Every site with its owner (links to the owner's user page), uptime state, today's pageviews and open issues. Sites are listed for an overview only; their dashboards are not linked. |
 
 ### Health checks
 

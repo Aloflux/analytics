@@ -1,5 +1,6 @@
 @php
-    $navSites = Auth::user()->sites()->latest()->get();
+    // Super admins don't work with sites, so their sidebar lists none.
+    $navSites = Auth::user()->isSuperAdmin() ? collect() : Auth::user()->sites()->latest()->get();
     $currentSite = request()->route('site');
 @endphp
 

@@ -52,7 +52,7 @@ MAIL_FROM_ADDRESS="alerts@your-domain.com"
 php artisan create:super-admin
 ```
 
-It prompts for an email address, name and password. If the email already has an account, that account is promoted instead. Super admins manage user accounts under **Admin → Users**. They don't get access to other people's sites. Details: [Administration](administration.md#super-admins).
+It prompts for an email address, name and password. If the email already has an account, that account is promoted instead. A super admin runs the platform (accounts, activity log, system health) and doesn't own or open sites; use a regular account for your own sites. Details: [Administration](administration.md#roles).
 
 ## Add your first site
 

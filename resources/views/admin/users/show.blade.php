@@ -48,11 +48,13 @@
 
             <div class="flex items-center justify-between px-5 py-4 sm:px-6">
                 <h2 class="flex items-center gap-2 text-sm font-semibold text-ink"><i class="bx bx-data text-lg text-ink-3"></i> Sites and data</h2>
-                <p class="text-xs text-ink-3">Dashboards stay private to the owner.</p>
+                <p class="text-xs text-ink-3">Read-only. Sites and their dashboards are managed by the owner.</p>
             </div>
 
             @if ($sites->isEmpty())
                 <p class="border-t border-line px-6 py-10 text-center text-sm text-ink-3">This user has no sites.</p>
+            @elseif ($user->isSuperAdmin())
+                <p class="border-t border-line px-6 py-10 text-center text-sm text-ink-3">{{ $sites->count() }} {{ Str::plural('site', $sites->count()) }} owned before this account became a super admin. They are hidden while it is an admin and come back if admin rights are revoked.</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="min-w-full text-left text-sm">
@@ -62,8 +64,7 @@
                                 <th class="px-5 py-2.5 text-end">Pageviews</th>
                                 <th class="px-5 py-2.5 text-end">JS errors</th>
                                 <th class="px-5 py-2.5 text-end">Checks</th>
-                                <th class="px-5 py-2.5">Last pageview</th>
-                                <th class="px-5 py-2.5 sm:px-6"><span class="sr-only">Actions</span></th>
+                                <th class="px-5 py-2.5 sm:px-6">Last pageview</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
@@ -81,21 +82,7 @@
                                     <td class="px-5 py-3 text-end tabular-nums">{{ number_format($site->events_count) }}</td>
                                     <td class="px-5 py-3 text-end tabular-nums">{{ number_format($site->error_events_count) }}</td>
                                     <td class="px-5 py-3 text-end tabular-nums">{{ number_format($site->uptime_checks_count) }}</td>
-                                    <td class="whitespace-nowrap px-5 py-3 text-ink-3">{{ $site->events_max_occurred_at ? \Illuminate\Support\Carbon::parse($site->events_max_occurred_at)->diffForHumans() : 'Never' }}</td>
-                                    <td class="px-5 py-3 sm:px-6">
-                                        <div class="flex justify-end gap-1">
-                                            <form method="POST" action="{{ route('admin.users.sites.purge', [$user, $site]) }}" onsubmit="return confirm(@js('Delete all collected data for '.$site->domain.'? Traffic, events, errors and uptime history are removed. The site and its settings stay.'))">
-                                                @csrf
-                                                @method('DELETE')
-                                                <x-button type="submit" variant="ghost" size="sm" icon="bx-eraser">Clear data</x-button>
-                                            </form>
-                                            <form method="POST" action="{{ route('admin.users.sites.destroy', [$user, $site]) }}" onsubmit="return confirm(@js('Delete '.$site->domain.' and all its data? This cannot be undone.'))">
-                                                @csrf
-                                                @method('DELETE')
-                                                <x-button type="submit" variant="danger-ghost" size="sm" icon="bx-trash">Delete site</x-button>
-                                            </form>
-                                        </div>
-                                    </td>
+                                    <td class="whitespace-nowrap px-5 py-3 text-ink-3 sm:px-6">{{ $site->events_max_occurred_at ? \Illuminate\Support\Carbon::parse($site->events_max_occurred_at)->diffForHumans() : 'Never' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -143,6 +130,31 @@
                         @csrf
                     </form>
                 @endif
+            </x-form-section>
+
+            <x-form-section title="Delete collected data" tone="danger" description="Wipes tracked data but keeps the account and its site settings.">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p class="text-sm text-ink-2">{{ number_format($totals['pageviews']) }} pageviews, {{ number_format($totals['errors']) }} JS errors and {{ number_format($totals['checks']) }} uptime checks across {{ $sites->count() }} {{ Str::plural('site', $sites->count()) }}.</p>
+                    <x-button variant="danger-ghost" icon="bx-eraser" x-data="" x-on:click.prevent="$dispatch('open-modal', 'confirm-admin-data-deletion')" :disabled="$sites->isEmpty()">Delete data</x-button>
+                </div>
+
+                <x-modal name="confirm-admin-data-deletion" :show="$errors->dataDeletion->isNotEmpty()" maxWidth="md" focusable>
+                    <form method="POST" action="{{ route('admin.users.purge', $user) }}" class="p-6">
+                        @csrf
+                        @method('DELETE')
+                        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft text-danger"><i class="bx bx-eraser text-xl"></i></div>
+                        <h2 class="mt-4 text-base font-semibold text-ink">Delete all collected data for {{ $user->name }}?</h2>
+                        <p class="mt-1.5 text-sm text-ink-3">Traffic, custom events, JS errors and uptime history for every site on this account are permanently deleted. Type <span class="font-medium text-ink">{{ $user->email }}</span> to confirm.</p>
+                        <div class="mt-5">
+                            <x-text-input name="confirm_email" type="text" autocomplete="off" aria-label="Account email" />
+                            <x-input-error :messages="$errors->dataDeletion->get('confirm_email')" class="mt-2" />
+                        </div>
+                        <div class="mt-6 flex justify-end gap-2">
+                            <x-button variant="secondary" x-on:click="$dispatch('close')">Cancel</x-button>
+                            <x-button type="submit" variant="danger">Delete data</x-button>
+                        </div>
+                    </form>
+                </x-modal>
             </x-form-section>
 
             <x-form-section title="Delete account" tone="danger" description="Deletes the account, its sites and every piece of data collected for them.">

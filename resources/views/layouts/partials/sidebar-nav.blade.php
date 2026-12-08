@@ -1,6 +1,6 @@
 {{-- Brand --}}
 <div class="flex h-14 shrink-0 items-center border-b border-line px-4" :class="sidebarExpanded ? '' : 'lg:justify-center lg:px-0'">
-    <a href="{{ route('sites.index') }}" class="flex items-center gap-2.5 text-ink">
+    <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 text-ink">
         <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-sm">
             <x-application-logo class="h-3.5 w-3.5 fill-current" />
         </span>
@@ -9,6 +9,21 @@
 </div>
 
 <nav class="flex min-h-0 flex-1 flex-col gap-0.5 px-3 py-4" :class="sidebarExpanded ? '' : 'lg:px-2'" aria-label="Main">
+    @can('super-admin')
+        <div class="eyebrow px-2.5 pb-1.5 max-lg:block" :class="sidebarExpanded ? 'lg:block' : 'lg:hidden'">Admin</div>
+        <x-sidebar-link :href="route('admin.home')" icon="bx-home-alt" :active="request()->routeIs('admin.home')">
+            Overview
+        </x-sidebar-link>
+        <x-sidebar-link :href="route('admin.users.index')" icon="bx-group" :active="request()->routeIs('admin.users.*')">
+            Users
+        </x-sidebar-link>
+        <x-sidebar-link :href="route('admin.activity')" icon="bx-history" :active="request()->routeIs('admin.activity')">
+            Activity log
+        </x-sidebar-link>
+        <x-sidebar-link :href="route('system')" icon="bx-server" :active="request()->routeIs('system*')">
+            System
+        </x-sidebar-link>
+    @else
     <div class="eyebrow px-2.5 pb-1.5 max-lg:block" :class="sidebarExpanded ? 'lg:block' : 'lg:hidden'">Workspace</div>
 
     <x-sidebar-link :href="route('sites.index')" icon="bx-grid-alt" :active="request()->routeIs('sites.index', 'dashboard')">
@@ -62,14 +77,6 @@
         </div>
     @endif
 
-    @can('super-admin')
-        <div class="eyebrow mt-6 px-2.5 pb-1.5 max-lg:block" :class="sidebarExpanded ? 'lg:block' : 'lg:hidden'">Admin</div>
-        <x-sidebar-link :href="route('admin.users.index')" icon="bx-group" :active="request()->routeIs('admin.users.*')">
-            Users
-        </x-sidebar-link>
-        <x-sidebar-link :href="route('system')" icon="bx-server" :active="request()->routeIs('system*')">
-            System
-        </x-sidebar-link>
     @endcan
 
     <div class="mt-auto space-y-0.5 border-t border-line pt-3">

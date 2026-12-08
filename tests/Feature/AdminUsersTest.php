@@ -147,25 +147,55 @@ class AdminUsersTest extends TestCase
         $this->assertDatabaseHas('admin_activities', ['subject_email' => 'bye@example.com', 'action' => 'deleted', 'subject_id' => null]);
     }
 
-    public function test_clearing_a_site_keeps_the_site_but_removes_collected_data(): void
+    public function test_deleting_collected_data_keeps_account_and_sites(): void
     {
-        $user = User::factory()->create();
-        $site = Site::factory()->for($user)->create();
-        Event::factory()->count(3)->create(['site_id' => $site->id]);
+        $user = User::factory()->create(['email' => 'reset@example.com']);
+        $sites = Site::factory()->for($user)->count(2)->create();
+        foreach ($sites as $site) {
+            Event::factory()->count(2)->create(['site_id' => $site->id]);
+        }
+        $untouched = Site::factory()->create();
+        Event::factory()->create(['site_id' => $untouched->id]);
 
-        $this->actingAs($this->admin)->delete(route('admin.users.sites.purge', [$user, $site]))->assertRedirect();
+        $this->actingAs($this->admin)->delete(route('admin.users.purge', $user), ['confirm_email' => 'nope@example.com'])
+            ->assertSessionHasErrorsIn('dataDeletion', 'confirm_email');
+        $this->assertSame(5, Event::count());
 
-        $this->assertModelExists($site);
-        $this->assertSame(0, Event::where('site_id', $site->id)->count());
+        $this->actingAs($this->admin)->delete(route('admin.users.purge', $user), ['confirm_email' => 'reset@example.com'])
+            ->assertRedirect();
+
+        $this->assertModelExists($user);
+        $this->assertSame(2, $user->sites()->count());
+        $this->assertSame(1, Event::count());
+        $this->assertDatabaseHas('admin_activities', ['subject_id' => $user->id, 'action' => 'purged_data']);
     }
 
-    public function test_site_routes_are_scoped_to_the_user(): void
+    public function test_user_page_has_no_site_actions(): void
     {
         $user = User::factory()->create();
-        $otherSite = Site::factory()->create();
+        Site::factory()->for($user)->create(['domain' => 'readonly.example.com']);
 
-        $this->actingAs($this->admin)->delete(route('admin.users.sites.destroy', [$user, $otherSite]))->assertNotFound();
-        $this->assertModelExists($otherSite);
+        $this->actingAs($this->admin)->get(route('admin.users.show', $user))
+            ->assertOk()
+            ->assertSee('readonly.example.com')
+            ->assertDontSee('Delete site')
+            ->assertDontSee('Clear data');
+    }
+
+    public function test_activity_log_lists_and_filters_entries(): void
+    {
+        $a = User::factory()->create(['email' => 'a@example.com']);
+        $b = User::factory()->create(['email' => 'b@example.com']);
+        AdminActivity::record($this->admin, $a, 'suspended', 'Suspended the account');
+        AdminActivity::record($this->admin, $b, 'exported', 'Exported account data');
+
+        $this->actingAs($this->admin)->get(route('admin.activity'))
+            ->assertOk()->assertSee('a@example.com')->assertSee('b@example.com');
+
+        $this->actingAs($this->admin)->get(route('admin.activity', ['action' => 'suspended']))
+            ->assertSee('a@example.com')->assertDontSee('b@example.com');
+
+        $this->actingAs(User::factory()->create())->get(route('admin.activity'))->assertForbidden();
     }
 
     public function test_export_downloads_account_data_as_json(): void

@@ -7,6 +7,15 @@ use App\Models\User;
 
 class SitePolicy
 {
+    /**
+     * Super admins manage accounts, not sites: they can't view, create or
+     * change any site, including ones they owned before being promoted.
+     */
+    public function before(User $user): ?bool
+    {
+        return $user->isSuperAdmin() ? false : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return true;

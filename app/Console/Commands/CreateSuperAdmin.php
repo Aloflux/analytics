@@ -96,6 +96,10 @@ class CreateSuperAdmin extends Command
             return self::SUCCESS;
         }
 
+        if ($count = $user->sites()->count()) {
+            $this->components->warn("{$user->email} owns {$count} ".str('site')->plural($count).'. Super admins don\'t manage sites, so they will be hidden from this account until admin rights are revoked. Use a separate account to keep working with them.');
+        }
+
         if ($this->input->isInteractive() && ! confirm("{$user->email} already has an account. Make it a super admin?", default: true)) {
             $this->components->warn('Nothing changed.');
 

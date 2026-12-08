@@ -86,8 +86,8 @@ app/Jobs/                                          RecordHit, UpdateHitDuration,
 app/Services/Analytics/                            VisitorIdentity, StatsRepository, GoalStats, ReportWindow, GeoIP
 app/Services/Monitoring/                           UptimeMonitor, UptimeStats, AlertEvaluator, ExceptionRecorder, SystemHealth
 app/Http/Controllers/                              Site*, SiteError*, SiteUptime*, SiteAlert*, System*, Metrics*
-app/Http/Controllers/Admin/UserController.php      super-admin user management
-app/Http/Middleware/SignOutSuspendedUsers.php      ends sessions of suspended accounts
+app/Http/Controllers/Admin/                        super admin: Home (overview), User (accounts), Activity (audit log)
+app/Http/Middleware/                              SignOutSuspendedUsers, KeepSuperAdminsOutOfSites
 app/Console/Commands/                              AggregateDailyStats, CheckUptime, EvaluateAlerts, CreateSuperAdmin
 app/Notifications/                                 SiteDown, SiteRecovered, AlertStateChanged
 resources/css/app.css                              design tokens (light/dark) and component classes

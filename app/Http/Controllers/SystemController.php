@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ErrorEvent;
 use App\Models\Event;
-use App\Models\Site;
 use App\Models\SystemException;
-use App\Models\User;
 use App\Services\Monitoring\SystemHealth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,27 +14,15 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Super-admin view of the whole installation: health checks, this app's
- * own exceptions, and an overview of every site (without links into
- * their dashboards, which stay private to each owner).
+ * Super-admin view of the platform itself: health checks, ingestion
+ * volume across all sites, and this app's own exceptions. Individual
+ * sites are never listed; they belong to their owners.
  */
 class SystemController extends Controller
 {
     public function index(Request $request, SystemHealth $health): View
     {
         $status = $request->query('status') === 'resolved' ? 'resolved' : 'unresolved';
-
-        $exceptionsPerHour = SystemException::query()->where('last_seen_at', '>=', now()->subDay())->count();
-
-        $sites = Site::query()
-            ->with('user:id,email')
-            ->withCount([
-                'events as pageviews_today' => fn ($q) => $q->where('occurred_at', '>=', today()),
-                'errorGroups as unresolved_issues' => fn ($q) => $q->where('status', 'unresolved'),
-            ])
-            ->orderByRaw("case uptime_status when 'down' then 0 else 1 end")
-            ->orderBy('domain')
-            ->get();
 
         $hourly = Event::query()
             ->where('occurred_at', '>=', now()->subHours(23)->startOfHour())
@@ -57,14 +43,6 @@ class SystemController extends Controller
             'status' => $status,
             'exceptions' => SystemException::query()->where('status', $status)->latest('last_seen_at')->limit(50)->get(),
             'exceptionCounts' => SystemException::query()->select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status'),
-            'sites' => $sites,
-            'totals' => [
-                'users' => User::count(),
-                'sites' => $sites->count(),
-                'down' => $sites->where('uptime_status', 'down')->count(),
-                'pageviews_today' => $sites->sum('pageviews_today'),
-                'exceptions_24h' => $exceptionsPerHour,
-            ],
             'chartLabels' => array_map(fn ($l) => Carbon::parse($l)->format('H:00'), $labels),
             'trafficSeries' => array_map(fn ($l) => $hourly[$l] ?? 0, $labels),
             'errorSeries' => array_map(fn ($l) => $hourlyErrors[$l] ?? 0, $labels),

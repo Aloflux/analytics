@@ -22,23 +22,12 @@
                 </span>
             </x-slot>
             <x-slot name="meta">
-                Super admin view · @foreach ($versions as $k => $v){{ $k }} {{ $v }}@if (! $loop->last) · @endif @endforeach
+                @foreach ($versions as $k => $v){{ $k }} {{ $v }}@if (! $loop->last) · @endif @endforeach
             </x-slot>
             <x-slot name="actions">
                 <x-refresh-picker />
             </x-slot>
         </x-page-header>
-
-        {{-- Totals --}}
-        <section class="card overflow-hidden">
-            <div class="grid grid-cols-2 gap-px bg-line md:grid-cols-5">
-                <a href="{{ route('admin.users.index') }}" class="bg-surface transition hover:bg-subtle/50"><x-stat class="px-5 py-4" label="Users" :value="number_format($totals['users'])" icon="bx-group" /></a>
-                <x-stat class="bg-surface px-5 py-4" label="Sites" :value="number_format($totals['sites'])" icon="bx-globe" />
-                <x-stat class="bg-surface px-5 py-4" label="Sites down" :value="number_format($totals['down'])" icon="bx-pulse" />
-                <x-stat class="bg-surface px-5 py-4" label="Pageviews today" :value="number_format($totals['pageviews_today'])" icon="bx-show" />
-                <x-stat class="bg-surface px-5 py-4" label="Exceptions · 24h" :value="number_format($totals['exceptions_24h'])" icon="bx-error" hint="distinct, seen in last 24h" />
-            </div>
-        </section>
 
         {{-- Health checks --}}
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -57,7 +46,7 @@
         </div>
 
         {{-- Traffic vs errors, all sites --}}
-        <x-card title="All sites · last 24 hours" icon="bx-line-chart" description="Pageviews and JavaScript errors per hour across every site.">
+        <x-card title="Ingestion · last 24 hours" icon="bx-line-chart" description="Pageviews and JavaScript errors received per hour, all sites combined.">
             <x-chart
                 type="bar"
                 :labels="$chartLabels"
@@ -120,55 +109,5 @@
             @endif
         </section>
 
-        {{-- Sites --}}
-        <section class="card overflow-hidden">
-            <div class="px-5 py-4 sm:px-6">
-                <h2 class="flex items-center gap-2 text-sm font-semibold text-ink"><i class="bx bx-globe text-lg text-ink-3"></i> All sites</h2>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-left text-sm">
-                    <thead class="border-y border-line bg-subtle/60">
-                        <tr class="text-2xs font-semibold uppercase tracking-[0.08em] text-ink-3">
-                            <th class="px-5 py-2.5 sm:px-6">Site</th>
-                            <th class="px-5 py-2.5">Owner</th>
-                            <th class="px-5 py-2.5">Uptime</th>
-                            <th class="px-5 py-2.5 text-end">Pageviews today</th>
-                            <th class="px-5 py-2.5 text-end sm:px-6">Open issues</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-line">
-                        @foreach ($sites as $s)
-                            <tr class="text-ink-2 hover:bg-subtle/50">
-                                <td class="px-5 py-2.5 sm:px-6">
-                                    <span class="flex items-center gap-2.5 font-medium text-ink">
-                                        <x-site-avatar :site="$s" size="sm" /> {{ $s->domain }}
-                                    </span>
-                                </td>
-                                <td class="px-5 py-2.5">
-                                    @if ($s->user)
-                                        <a href="{{ route('admin.users.show', $s->user) }}" class="hover:text-accent hover:underline">{{ $s->user->email }}</a>
-                                    @endif
-                                </td>
-                                <td class="px-5 py-2.5">
-                                    @if (! $s->uptime_enabled)
-                                        <span class="text-ink-3">Paused</span>
-                                    @elseif ($s->uptime_status === 'down')
-                                        <span class="inline-flex items-center gap-1.5 font-medium text-danger"><span class="h-1.5 w-1.5 rounded-full bg-danger"></span>Down</span>
-                                    @elseif ($s->uptime_status === 'up')
-                                        <span class="inline-flex items-center gap-1.5 text-success"><span class="h-1.5 w-1.5 rounded-full bg-success"></span>Up</span>
-                                    @else
-                                        <span class="text-ink-3">—</span>
-                                    @endif
-                                </td>
-                                <td class="px-5 py-2.5 text-end tabular-nums">{{ number_format($s->pageviews_today) }}</td>
-                                <td class="px-5 py-2.5 text-end tabular-nums sm:px-6">
-                                    <span class="{{ $s->unresolved_issues ? 'font-medium text-danger' : '' }}">{{ $s->unresolved_issues }}</span>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </section>
     </x-page>
 </x-app-layout>

@@ -29,6 +29,10 @@
         }
     } elseif (request()->routeIs('sites.create')) {
         $crumbs = [['label' => 'Sites', 'href' => route('sites.index')], ['label' => 'New site']];
+    } elseif (request()->routeIs('admin.home')) {
+        $crumbs = [['label' => 'Overview']];
+    } elseif (request()->routeIs('admin.activity')) {
+        $crumbs = [['label' => 'Activity log']];
     } elseif (request()->routeIs('admin.users.index')) {
         $crumbs = [['label' => 'Users']];
     } elseif (request()->routeIs('admin.users.create')) {

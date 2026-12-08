@@ -18,9 +18,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Super-admin management of user accounts and the data they own.
  *
- * Admins manage accounts (create, edit, suspend, delete, export) and can
- * clear or remove a user's sites, but never open a site's dashboard:
- * SitePolicy is owner-only. Every change is written to admin_activities.
+ * Admins work at account level only: create, edit, suspend, export,
+ * delete all collected data, delete the account. A user's sites are shown
+ * read-only (domain and data totals); there are no per-site actions and
+ * no way into a dashboard. Every change is written to admin_activities.
  *
  * Other super admins, and the acting admin's own account, cannot be
  * suspended or deleted here; revoke the flag from the console first.
@@ -215,29 +216,31 @@ class UserController extends Controller
     }
 
     /**
-     * Deletes collected data for one site (traffic, events, errors, uptime
-     * history) and keeps the site, its snippet, goals and alert rules.
+     * Deletes everything collected for the account's sites (traffic,
+     * custom events, errors, uptime history) and keeps the account and the
+     * sites' settings, so tracking carries on from zero. For a reset on
+     * the user's request.
      */
-    public function purgeSite(Request $request, User $user, Site $site): RedirectResponse
+    public function purgeData(Request $request, User $user): RedirectResponse
     {
-        DB::transaction(function () use ($site) {
-            foreach (['events', 'dailyStats', 'statBreakdowns', 'customEvents', 'errorGroups', 'errorEvents', 'uptimeChecks', 'uptimeIncidents'] as $relation) {
-                $site->{$relation}()->delete();
+        $request->validateWithBag('dataDeletion', [
+            'confirm_email' => ['required', 'string', Rule::in([$user->email])],
+        ], ['confirm_email.in' => 'Type the account email exactly to confirm.']);
+
+        $sites = $user->sites()->get();
+
+        DB::transaction(function () use ($sites) {
+            foreach ($sites as $site) {
+                foreach (['events', 'dailyStats', 'statBreakdowns', 'customEvents', 'errorGroups', 'errorEvents', 'uptimeChecks', 'uptimeIncidents'] as $relation) {
+                    $site->{$relation}()->delete();
+                }
+                $site->forceFill(['uptime_status' => null, 'uptime_checked_at' => null, 'uptime_status_changed_at' => null])->save();
             }
-            $site->forceFill(['uptime_status' => null, 'uptime_checked_at' => null, 'uptime_status_changed_at' => null])->save();
         });
 
-        AdminActivity::record($request->user(), $user, 'purged_site', "Deleted collected data for {$site->domain}");
+        AdminActivity::record($request->user(), $user, 'purged_data', 'Deleted collected data for '.$sites->count().' '.Str::plural('site', $sites->count()));
 
-        return back()->with('status', "Collected data for {$site->domain} deleted. The site and its settings were kept.");
-    }
-
-    public function destroySite(Request $request, User $user, Site $site): RedirectResponse
-    {
-        $site->delete();
-        AdminActivity::record($request->user(), $user, 'deleted_site', "Deleted site {$site->domain} and all its data");
-
-        return back()->with('status', "{$site->domain} and all its data deleted.");
+        return back()->with('status', 'All collected data deleted. The account and its site settings were kept.');
     }
 
     public function destroy(Request $request, User $user): RedirectResponse
