@@ -5,14 +5,14 @@
         <input
             :type="show ? 'text' : 'password'"
             @disabled($disabled)
-            {{ $attributes->merge(['class' => 'border-zinc-300 focus:border-teal-600 focus:ring-teal-600 rounded-lg shadow-sm pr-10']) }}
+            {{ $attributes->merge(['class' => 'input pe-10']) }}
         >
 
         <button
             type="button"
             tabindex="-1"
             @click="show = !show"
-            class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 focus:outline-none"
+            class="absolute inset-y-0 end-0 flex items-center px-3 text-ink-3 transition hover:text-ink focus:outline-none"
             :aria-label="show ? '{{ __('Hide password') }}' : '{{ __('Show password') }}'"
         >
             <i class="bx bx-show text-lg" x-show="!show"></i>
@@ -20,5 +20,5 @@
         </button>
     </div>
 @else
-    <input @disabled($disabled) {{ $attributes->merge(['class' => 'border-zinc-300 focus:border-teal-600 focus:ring-teal-600 rounded-lg shadow-sm']) }}>
+    <input @disabled($disabled) {{ $attributes->merge(['class' => 'input']) }}>
 @endif

@@ -28,44 +28,44 @@
 
     <button
         type="button"
-        {{ $attributes->merge(['class' => 'w-full flex items-center justify-between border border-zinc-300 focus:border-teal-600 focus:ring-teal-600 rounded-lg shadow-sm px-3 py-2 text-left text-sm bg-white']) }}
+        {{ $attributes->merge(['class' => 'input flex items-center justify-between text-start']) }}
         @click="open = !open; query = ''; $nextTick(() => $refs.search.focus())"
         :aria-expanded="open"
         aria-haspopup="listbox"
     >
-        <span x-text="selected"></span>
-        <i class="bx bx-chevron-down text-gray-400"></i>
+        <span class="flex items-center gap-2 truncate"><i class="bx bx-world text-base text-ink-3"></i><span x-text="selected"></span></span>
+        <i class="bx bx-chevron-down text-lg text-ink-3"></i>
     </button>
 
     <div
         x-show="open"
         x-cloak
-        class="absolute z-10 mt-1 w-full bg-white border border-zinc-200 rounded-xl shadow-lg"
+        class="absolute z-20 mt-1.5 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
     >
-        <div class="p-2 border-b border-zinc-100">
+        <div class="border-b border-line p-2">
             <input
                 type="text"
                 x-ref="search"
                 x-model="query"
                 x-on:keydown.escape="open = false"
                 placeholder="Search timezones..."
-                class="w-full border-zinc-300 focus:border-teal-600 focus:ring-teal-600 rounded-lg text-sm"
+                class="input py-1.5"
             >
         </div>
 
-        <ul role="listbox" class="max-h-60 overflow-auto py-1 text-sm">
+        <ul role="listbox" class="max-h-60 overflow-auto p-1 text-sm">
             <template x-for="tz in filtered" :key="tz">
                 <li
                     role="option"
                     @click="choose(tz)"
                     :aria-selected="tz === selected"
-                    class="px-3 py-1.5 cursor-pointer hover:bg-teal-50"
-                    :class="tz === selected ? 'bg-teal-50 font-medium' : ''"
+                    class="flex cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-ink-2 hover:bg-subtle hover:text-ink"
+                    :class="tz === selected ? 'bg-accent-soft font-medium !text-accent-ink' : ''"
                     x-text="tz"
                 ></li>
             </template>
 
-            <li x-show="filtered.length === 0" x-cloak class="px-3 py-1.5 text-gray-400">
+            <li x-show="filtered.length === 0" x-cloak class="px-2.5 py-1.5 text-ink-3">
                 No matching timezones
             </li>
         </ul>

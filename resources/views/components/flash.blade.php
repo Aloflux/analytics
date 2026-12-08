@@ -1,6 +1,15 @@
 @if (session('status'))
-    <div class="flex items-start gap-3 rounded-xl bg-teal-50 px-4 py-3 text-sm text-teal-800 ring-1 ring-teal-100">
-        <i class="bx bx-check-circle mt-0.5 text-lg"></i>
-        <p>{{ session('status') }}</p>
+    <div
+        x-data="{ show: true }"
+        x-show="show"
+        x-transition.opacity
+        role="status"
+        class="flex items-start gap-3 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm text-ink"
+    >
+        <i class="bx bx-check-circle mt-px text-lg text-success"></i>
+        <p class="flex-1">{{ session('status') }}</p>
+        <button type="button" @click="show = false" class="text-ink-3 transition hover:text-ink" aria-label="Dismiss">
+            <i class="bx bx-x text-lg"></i>
+        </button>
     </div>
 @endif

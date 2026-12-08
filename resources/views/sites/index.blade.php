@@ -2,60 +2,66 @@
     <x-slot name="title">Sites</x-slot>
 
     <x-page>
-        <div class="flex items-end justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Sites</h1>
-                <p class="mt-1 text-sm text-zinc-500">Properties you’re collecting analytics for.</p>
-            </div>
-            <a
-                href="{{ route('sites.create') }}"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-zinc-800"
-            >
-                <i class="bx bx-plus text-lg"></i>
-                Add site
-            </a>
-        </div>
+        <x-page-header title="Sites" description="Properties you’re collecting analytics for.">
+            @if ($sites->isNotEmpty())
+                <x-slot name="actions">
+                    <x-button :href="route('sites.create')" icon="bx-plus">Add site</x-button>
+                </x-slot>
+            @endif
+        </x-page-header>
 
         <x-flash />
 
         @if ($sites->isEmpty())
-            <x-card class="py-16 text-center">
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                    <i class="bx bx-plus-circle text-2xl"></i>
+            <div class="card relative overflow-hidden px-6 py-16 text-center sm:py-20">
+                <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(var(--accent)/0.10),transparent_60%)]"></div>
+                <div class="relative">
+                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                        <i class="bx bx-line-chart text-2xl"></i>
+                    </div>
+                    <h2 class="mt-5 text-lg font-semibold tracking-tight text-ink">No sites yet</h2>
+                    <p class="mx-auto mt-1.5 max-w-sm text-sm text-ink-3">
+                        Add a domain to get a tracking snippet and start seeing visitors, pages, and referrers.
+                    </p>
+                    <x-button :href="route('sites.create')" icon="bx-plus" class="mt-6">Add your first site</x-button>
+
+                    <ol class="mx-auto mt-10 grid max-w-2xl gap-3 text-start sm:grid-cols-3">
+                        @foreach (['Add your domain', 'Paste one script tag', 'Watch visitors arrive'] as $step)
+                            <li class="flex items-center gap-3 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-sm text-ink-2">
+                                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink ring-1 ring-line">{{ $loop->iteration }}</span>
+                                {{ $step }}
+                            </li>
+                        @endforeach
+                    </ol>
                 </div>
-                <h2 class="mt-4 text-base font-semibold text-zinc-900">No sites yet</h2>
-                <p class="mx-auto mt-1 max-w-sm text-sm text-zinc-500">
-                    Add a domain to get a tracking snippet and start seeing visitors, pages, and referrers.
-                </p>
-                <a
-                    href="{{ route('sites.create') }}"
-                    class="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-zinc-800"
-                >
-                    Add your first site
-                </a>
-            </x-card>
+            </div>
         @else
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 @foreach ($sites as $site)
-                    <a href="{{ route('sites.show', $site) }}" class="group block">
-                        <x-card class="h-full transition group-hover:ring-zinc-300">
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                                        <i class="bx bx-globe text-xl"></i>
-                                    </div>
-                                    <h2 class="mt-4 truncate text-base font-semibold text-zinc-900">{{ $site->name }}</h2>
-                                    <p class="mt-0.5 truncate text-sm text-zinc-500">{{ $site->domain }}</p>
-                                </div>
-                                <i class="bx bx-right-arrow-alt text-xl text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-500"></i>
+                    <a href="{{ route('sites.show', $site) }}" class="card group flex flex-col p-5 transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                        <div class="flex items-start gap-3">
+                            <x-site-avatar :site="$site" size="lg" />
+                            <div class="min-w-0 flex-1">
+                                <h2 class="truncate text-[15px] font-semibold text-ink">{{ $site->name }}</h2>
+                                <p class="mt-0.5 truncate text-sm text-ink-3">{{ $site->domain }}</p>
                             </div>
-                            <div class="mt-5 flex items-center justify-between border-t border-zinc-100 pt-4 text-xs text-zinc-400">
-                                <span>{{ number_format($site->pageviews_today) }} views today</span>
-                                <span>{{ $site->timezone }}</span>
-                            </div>
-                        </x-card>
+                            <i class="bx bx-right-arrow-alt text-xl text-ink-3/60 transition group-hover:translate-x-0.5 group-hover:text-accent"></i>
+                        </div>
+
+                        <div class="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
+                            <p class="flex items-center gap-2 text-sm font-medium tabular-nums text-ink-2">
+                                <span class="h-1.5 w-1.5 rounded-full {{ $site->pageviews_today > 0 ? 'bg-success' : 'bg-line-strong' }}"></span>
+                                {{ number_format($site->pageviews_today) }} views today
+                            </p>
+                            <span class="chip max-w-[50%]"><i class="bx bx-world text-sm text-ink-3"></i><span class="truncate">{{ $site->timezone }}</span></span>
+                        </div>
                     </a>
                 @endforeach
+
+                <a href="{{ route('sites.create') }}" class="group flex min-h-[10.5rem] flex-col items-center justify-center rounded-xl border border-dashed border-line-strong text-sm font-medium text-ink-3 transition hover:border-accent hover:bg-accent-soft/40 hover:text-accent">
+                    <i class="bx bx-plus text-2xl"></i>
+                    <span class="mt-1">Add another site</span>
+                </a>
             </div>
         @endif
     </x-page>

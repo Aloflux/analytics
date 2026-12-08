@@ -5,8 +5,8 @@
 
 {{-- Desktop sidebar --}}
 <aside
-    class="fixed inset-y-0 start-0 z-30 hidden flex-col overflow-visible border-e border-zinc-200/80 bg-white transition-[width] duration-200 lg:flex"
-    :class="sidebarExpanded ? 'w-64' : 'w-16'"
+    class="fixed inset-y-0 start-0 z-30 hidden flex-col border-e border-line bg-surface transition-[width] duration-200 lg:flex"
+    :class="sidebarExpanded ? 'w-64' : 'w-[4.25rem]'"
 >
     @include('layouts.partials.sidebar-nav', ['navSites' => $navSites, 'currentSite' => $currentSite])
 </aside>
@@ -27,7 +27,7 @@
         x-transition:leave="ease-in duration-150"
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
-        class="fixed inset-0 bg-zinc-900/40"
+        class="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
         @click="sidebarOpen = false"
     ></div>
 
@@ -39,7 +39,7 @@
         x-transition:leave="transform ease-in duration-150"
         x-transition:leave-start="translate-x-0"
         x-transition:leave-end="-translate-x-full"
-        class="fixed inset-y-0 start-0 flex w-72 flex-col bg-white shadow-xl"
+        class="fixed inset-y-0 start-0 flex w-72 flex-col border-e border-line bg-surface shadow-pop"
     >
         @include('layouts.partials.sidebar-nav', ['navSites' => $navSites, 'currentSite' => $currentSite])
     </aside>

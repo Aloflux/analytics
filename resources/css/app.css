@@ -4,21 +4,182 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+    :root {
+        --canvas: 247 247 246;
+        --surface: 255 255 255;
+        --subtle: 242 242 240;
+        --line: 230 229 226;
+        --line-strong: 212 210 206;
+        --ink: 23 23 26;
+        --ink-2: 82 82 91;
+        --ink-3: 136 136 146;
+        --accent: 88 80 236;
+        --accent-hover: 72 63 214;
+        --accent-soft: 238 237 254;
+        --accent-ink: 64 55 196;
+        --accent-fg: 255 255 255;
+        --danger: 220 38 38;
+        --danger-soft: 254 242 242;
+        --success: 5 150 105;
+        --success-soft: 236 253 245;
+
+        color-scheme: light;
+    }
+
+    :root.dark {
+        --canvas: 11 11 13;
+        --surface: 21 21 25;
+        --subtle: 29 29 34;
+        --line: 40 40 46;
+        --line-strong: 58 58 66;
+        --ink: 244 244 245;
+        --ink-2: 180 180 188;
+        --ink-3: 118 118 128;
+        --accent: 139 132 255;
+        --accent-hover: 162 156 255;
+        --accent-soft: 37 35 74;
+        --accent-ink: 192 188 255;
+        --accent-fg: 14 13 30;
+        --danger: 248 113 113;
+        --danger-soft: 58 22 26;
+        --success: 52 211 153;
+        --success-soft: 14 46 37;
+
+        color-scheme: dark;
+    }
+
+    html {
+        @apply bg-canvas text-ink;
+        font-feature-settings: 'cv11', 'ss01';
+    }
+
+    ::selection {
+        @apply bg-accent/20;
+    }
+
+    /* Form plugin resets assume a white page; point them at the tokens. */
+    [type='checkbox'],
+    [type='radio'] {
+        @apply border-line-strong bg-surface text-accent focus:ring-accent focus:ring-offset-surface;
+    }
+
+    code, kbd, pre {
+        @apply font-mono;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Components                                                          */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+    .card {
+        @apply rounded-xl border border-line bg-surface shadow-card;
+    }
+
+    .eyebrow {
+        @apply text-2xs font-semibold uppercase tracking-[0.08em] text-ink-3;
+    }
+
+    /* Buttons */
+    .btn {
+        @apply inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-medium transition
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas
+            disabled:pointer-events-none disabled:opacity-50;
+    }
+    .btn > .bx {
+        @apply text-[1.125rem];
+    }
+    .btn-sm {
+        @apply h-8 px-2.5 text-[0.8125rem];
+    }
+    .btn-icon {
+        @apply w-9 px-0;
+    }
+    .btn-sm.btn-icon {
+        @apply w-8;
+    }
+    .btn-primary {
+        @apply bg-accent text-accent-fg shadow-sm hover:bg-accent-hover;
+    }
+    .btn-secondary {
+        @apply border border-line bg-surface text-ink-2 shadow-card hover:border-line-strong hover:text-ink;
+    }
+    .btn-ghost {
+        @apply text-ink-2 hover:bg-subtle hover:text-ink;
+    }
+    .btn-danger {
+        @apply bg-danger text-white shadow-sm hover:opacity-90 dark:text-canvas;
+    }
+    .btn-danger-ghost {
+        @apply text-danger hover:bg-danger-soft;
+    }
+
+    /* Inputs */
+    .input {
+        @apply block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-card placeholder:text-ink-3
+            focus:border-accent focus:ring-1 focus:ring-accent
+            disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-3;
+    }
+    select.input {
+        @apply pe-9;
+    }
+
+    .field-label {
+        @apply block text-sm font-medium text-ink;
+    }
+    .field-help {
+        @apply mt-1.5 text-xs text-ink-3;
+    }
+
+    .chip {
+        @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-2;
+    }
+
+    .inline-code {
+        @apply rounded-md bg-subtle px-1.5 py-0.5 text-[0.8em] text-ink;
+    }
+
+    .code-block {
+        @apply overflow-x-auto rounded-lg bg-[#0f0f14] px-4 py-3 text-xs leading-relaxed text-zinc-200 ring-1 ring-inset ring-white/5;
+    }
+
+    .menu-item {
+        @apply flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start text-sm text-ink-2 transition hover:bg-subtle hover:text-ink focus:bg-subtle focus:outline-none;
+    }
+
+    .site-avatar {
+        background-color: hsl(var(--hue) 80% 94%);
+        color: hsl(var(--hue) 55% 32%);
+    }
+    :root.dark .site-avatar {
+        background-color: hsl(var(--hue) 30% 18%);
+        color: hsl(var(--hue) 85% 78%);
+    }
+
+    .live-dot {
+        animation: live-pulse 1.8s ease-in-out infinite;
+    }
+}
+
 [x-cloak] {
-    display: none;
+    display: none !important;
 }
 
 details summary::-webkit-details-marker {
     display: none;
 }
 
-@layer components {
-    .live-dot {
-        animation: live-pulse 1.8s ease-in-out infinite;
-    }
+@keyframes live-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(var(--success) / 0.5); }
+    50% { box-shadow: 0 0 0 4px rgb(var(--success) / 0); }
 }
 
-@keyframes live-pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.35; transform: scale(0.85); }
+@media (prefers-reduced-motion: reduce) {
+    .live-dot { animation: none; }
 }

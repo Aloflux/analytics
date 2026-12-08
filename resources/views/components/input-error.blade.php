@@ -1,9 +1,12 @@
 @props(['messages'])
 
 @if ($messages)
-    <ul {{ $attributes->merge(['class' => 'text-sm text-red-600 space-y-1']) }}>
+    <ul {{ $attributes->merge(['class' => 'space-y-1 text-sm text-danger']) }}>
         @foreach ((array) $messages as $message)
-            <li>{{ $message }}</li>
+            <li class="flex items-start gap-1.5">
+                <i class="bx bx-error-circle mt-0.5 shrink-0"></i>
+                <span>{{ $message }}</span>
+            </li>
         @endforeach
     </ul>
 @endif

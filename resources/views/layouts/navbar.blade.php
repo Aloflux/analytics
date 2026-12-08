@@ -1,62 +1,106 @@
 @php
-    $initials = collect(preg_split('/\s+/', trim(Auth::user()->name)))
+    $user = Auth::user();
+    $initials = collect(preg_split('/\s+/', trim($user->name)))
         ->filter()
         ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
         ->take(2)
         ->implode('');
+
+    $routeSite = request()->route('site');
+    $crumbs = [];
+
+    if ($routeSite instanceof \App\Models\Site) {
+        $crumbs[] = ['label' => 'Sites', 'href' => route('sites.index')];
+        $crumbs[] = ['label' => $routeSite->name, 'href' => route('sites.show', $routeSite), 'site' => $routeSite];
+
+        if (request()->routeIs('sites.edit')) {
+            $crumbs[] = ['label' => 'Settings'];
+        } elseif (request()->routeIs('sites.export')) {
+            $crumbs[] = ['label' => 'Export'];
+        }
+    } elseif (request()->routeIs('sites.create')) {
+        $crumbs = [['label' => 'Sites', 'href' => route('sites.index')], ['label' => 'New site']];
+    } elseif (request()->routeIs('profile.*')) {
+        $crumbs = [['label' => 'Account']];
+    } else {
+        $crumbs = [['label' => 'Sites']];
+    }
 @endphp
 
-<header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-    <div class="flex min-w-0 items-center gap-3">
+<header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-canvas/80 px-3 backdrop-blur-xl sm:px-5 lg:px-8">
+    <div class="flex min-w-0 items-center gap-2">
         <button
             type="button"
             @click="toggleSidebar()"
-            class="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
+            class="btn btn-ghost btn-sm btn-icon -ms-1"
             :aria-label="sidebarIsOpen() ? 'Close sidebar' : 'Open sidebar'"
             :aria-expanded="sidebarIsOpen()"
         >
-            <i class="bx text-xl" :class="sidebarIsOpen() ? 'bx-x' : 'bx-menu'"></i>
-            <span class="hidden sm:inline" x-text="sidebarIsOpen() ? 'Close sidebar' : 'Open sidebar'">Open sidebar</span>
+            <i class="bx bx-sidebar text-lg"></i>
         </button>
 
-        <a href="{{ route('sites.index') }}" class="flex items-center gap-2 text-zinc-900 lg:hidden">
-            <span class="flex h-7 w-7 items-center justify-center rounded-md bg-teal-600 text-white">
-                <x-application-logo class="h-3.5 w-3.5 fill-current" />
-            </span>
-            <span class="text-sm font-semibold tracking-tight">Analytics</span>
-        </a>
+        <span class="h-5 w-px bg-line"></span>
+
+        <nav aria-label="Breadcrumb" class="min-w-0">
+            <ol class="flex min-w-0 items-center gap-1.5 text-sm">
+                @foreach ($crumbs as $crumb)
+                    @if (! $loop->first)
+                        <li aria-hidden="true" class="text-ink-3/60 max-sm:hidden">/</li>
+                    @endif
+                    <li class="flex min-w-0 items-center {{ $loop->last ? '' : 'max-sm:hidden' }}">
+                        @if (isset($crumb['href']) && ! $loop->last)
+                            <a href="{{ $crumb['href'] }}" class="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-ink-2 transition hover:bg-subtle hover:text-ink">
+                                @isset($crumb['site'])
+                                    <x-site-avatar :site="$crumb['site']" size="xs" />
+                                @endisset
+                                <span class="truncate">{{ $crumb['label'] }}</span>
+                            </a>
+                        @else
+                            <span class="flex min-w-0 items-center gap-1.5 px-1.5 py-1 font-medium text-ink" aria-current="page">
+                                @isset($crumb['site'])
+                                    <x-site-avatar :site="$crumb['site']" size="xs" />
+                                @endisset
+                                <span class="truncate">{{ $crumb['label'] }}</span>
+                            </span>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
+        </nav>
     </div>
 
-    <div class="flex items-center gap-3">
-        <x-dropdown align="right" width="56">
-            <x-slot name="trigger">
-                <button type="button" class="flex items-center gap-2.5 rounded-full py-1 pe-2 ps-1 text-left transition hover:bg-zinc-100">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[11px] font-semibold text-white">
-                        {{ $initials }}
-                    </span>
-                    <span class="hidden min-w-0 sm:block">
-                        <span class="block max-w-[12rem] truncate text-sm font-medium text-zinc-900">{{ Auth::user()->name }}</span>
-                        <span class="block max-w-[12rem] truncate text-xs text-zinc-500">{{ Auth::user()->email }}</span>
-                    </span>
-                    <i class="bx bx-chevron-down text-base text-zinc-400"></i>
-                </button>
-            </x-slot>
+    <x-dropdown align="right" width="64">
+        <x-slot name="trigger">
+            <button type="button" class="flex items-center gap-2 rounded-full p-0.5 pe-2 transition hover:bg-subtle" aria-label="Account menu">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-canvas">
+                    {{ $initials }}
+                </span>
+                <span class="hidden max-w-[10rem] truncate text-sm font-medium text-ink sm:block">{{ $user->name }}</span>
+                <i class="bx bx-chevron-down text-base text-ink-3"></i>
+            </button>
+        </x-slot>
 
-            <x-slot name="content">
-                <div class="border-b border-zinc-100 px-4 py-3 sm:hidden">
-                    <div class="truncate text-sm font-medium text-zinc-900">{{ Auth::user()->name }}</div>
-                    <div class="truncate text-xs text-zinc-500">{{ Auth::user()->email }}</div>
-                </div>
-                <x-dropdown-link :href="route('profile.edit')">
-                    Profile
+        <x-slot name="content">
+            <div class="px-2.5 pb-2 pt-1.5">
+                <div class="truncate text-sm font-medium text-ink">{{ $user->name }}</div>
+                <div class="truncate text-xs text-ink-3">{{ $user->email }}</div>
+            </div>
+            <div class="-mx-1 my-1 h-px bg-line"></div>
+            <x-dropdown-link :href="route('profile.edit')" icon="bx-user-circle">
+                Profile
+            </x-dropdown-link>
+            <button type="button" class="menu-item" @click.stop="$store.theme.cycle()">
+                <i class="bx text-lg text-ink-3" :class="$store.theme.icon"></i>
+                <span class="flex-1" x-text="$store.theme.label">Theme</span>
+                <span class="text-2xs text-ink-3">Switch</span>
+            </button>
+            <div class="-mx-1 my-1 h-px bg-line"></div>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <x-dropdown-link :href="route('logout')" icon="bx-log-out" onclick="event.preventDefault(); this.closest('form').submit();">
+                    Log out
                 </x-dropdown-link>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <x-dropdown-link :href="route('logout')" onclick="event.preventDefault(); this.closest('form').submit();">
-                        Log out
-                    </x-dropdown-link>
-                </form>
-            </x-slot>
-        </x-dropdown>
-    </div>
+            </form>
+        </x-slot>
+    </x-dropdown>
 </header>

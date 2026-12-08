@@ -1,1 +1,11 @@
-<a {{ $attributes->merge(['class' => 'block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 transition duration-150 ease-in-out']) }}>{{ $slot }}</a>
+@props(['icon' => null, 'active' => false])
+
+<a {{ $attributes->merge(['class' => 'menu-item'.($active ? ' bg-subtle font-medium text-ink' : '')]) }}>
+    @if ($icon)
+        <i class="bx {{ $icon }} text-lg text-ink-3"></i>
+    @endif
+    <span class="flex-1 truncate">{{ $slot }}</span>
+    @if ($active)
+        <i class="bx bx-check text-lg text-accent"></i>
+    @endif
+</a>
