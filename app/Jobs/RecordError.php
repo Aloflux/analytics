@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\ErrorEvent;
+use App\Models\ErrorGroup;
+use App\Models\Site;
+use App\Services\Analytics\VisitorIdentity;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Jaybizzle\CrawlerDetect\CrawlerDetect;
+use Jenssegers\Agent\Agent;
+
+/**
+ * Stores one JavaScript error occurrence and folds it into its issue.
+ * A resolved issue that happens again is reopened (a regression);
+ * an ignored one keeps counting but stays ignored.
+ */
+class RecordError implements ShouldQueue
+{
+    use Queueable;
+
+    /** @param  array{type: string, message: string, source: ?string, line: ?int, column: ?int, stack: ?string, handled: bool}  $error */
+    public function __construct(
+        private readonly int $siteId,
+        private readonly string $ip,
+        private readonly string $userAgent,
+        private readonly string $pathname,
+        private readonly ?string $hostname,
+        private readonly array $error,
+        private readonly CarbonImmutable $occurredAt,
+    ) {
+        $this->onQueue(config('analytics.queue'));
+    }
+
+    public function handle(): void
+    {
+        if ((new CrawlerDetect)->isCrawler($this->userAgent)) {
+            return;
+        }
+
+        $site = Site::find($this->siteId);
+
+        if (! $site || ! $site->error_tracking_enabled) {
+            return;
+        }
+
+        $limit = (int) config('analytics.errors.max_per_site_per_minute');
+
+        if ($limit > 0 && ! RateLimiter::attempt("analytics:errors:{$site->id}", $limit, fn () => true, 60)) {
+            return;
+        }
+
+        $identity = new VisitorIdentity($site, $this->ip, $this->userAgent);
+        [$sessionId] = $identity->resolveSession();
+
+        $agent = new Agent;
+        $agent->setUserAgent($this->userAgent);
+
+        $error = $this->error;
+        $fingerprint = ErrorGroup::fingerprint($error['type'], $error['message'], $error['source']);
+
+        DB::transaction(function () use ($site, $error, $fingerprint, $identity, $sessionId, $agent) {
+            $group = ErrorGroup::createOrFirst(
+                ['site_id' => $site->id, 'fingerprint' => $fingerprint],
+                [
+                    'type' => $error['type'],
+                    'message' => $error['message'],
+                    'source' => $error['source'],
+                    'status' => ErrorGroup::UNRESOLVED,
+                    'first_seen_at' => $this->occurredAt,
+                    'last_seen_at' => $this->occurredAt,
+                ],
+            );
+
+            $updates = ['last_seen_at' => $this->occurredAt, 'occurrences' => DB::raw('occurrences + 1')];
+
+            if ($group->status === ErrorGroup::RESOLVED) {
+                $updates += ['status' => ErrorGroup::UNRESOLVED, 'resolved_at' => null];
+            }
+
+            ErrorGroup::whereKey($group->id)->update($updates);
+
+            ErrorEvent::create([
+                'error_group_id' => $group->id,
+                'site_id' => $site->id,
+                'hostname' => $this->hostname ?: $site->domain,
+                'pathname' => VisitorIdentity::normalizePathname($this->pathname),
+                'stack' => $error['stack'],
+                'line' => $error['line'],
+                'column' => $error['column'],
+                'handled' => $error['handled'],
+                'browser' => $agent->browser() ?: 'Other',
+                'os' => $agent->platform() ?: 'Other',
+                'device_type' => match (true) {
+                    $agent->isTablet() => 'tablet',
+                    $agent->isMobile() => 'mobile',
+                    default => 'desktop',
+                },
+                'visitor_hash' => $identity->hash(),
+                'session_id' => $sessionId,
+                'occurred_at' => $this->occurredAt,
+            ]);
+        });
+    }
+}

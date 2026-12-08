@@ -52,6 +52,10 @@ export default {
                     DEFAULT: token('success'),
                     soft: token('success-soft'),
                 },
+                warning: {
+                    DEFAULT: token('warning'),
+                    soft: token('warning-soft'),
+                },
             },
             boxShadow: {
                 card: '0 1px 2px 0 rgb(0 0 0 / 0.04)',

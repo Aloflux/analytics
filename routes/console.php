@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\CustomEvent;
+use App\Models\ErrorEvent;
 use App\Models\Event;
+use App\Models\UptimeCheck;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -28,3 +30,17 @@ Schedule::call(function () {
 
     CustomEvent::query()->where('occurred_at', '<', now()->subDays($days))->delete();
 })->dailyAt('01:00')->name('analytics:prune-events');
+
+// Uptime: every minute, check the sites whose interval has elapsed.
+Schedule::command('monitor:uptime')->everyMinute()->withoutOverlapping(10);
+Schedule::command('monitor:alerts')->everyMinute()->withoutOverlapping(10);
+
+Schedule::call(function () {
+    if (($days = (int) config('analytics.uptime.retention_days')) > 0) {
+        UptimeCheck::query()->where('checked_at', '<', now()->subDays($days))->delete();
+    }
+
+    if (($days = (int) config('analytics.errors.retention_days')) > 0) {
+        ErrorEvent::query()->where('occurred_at', '<', now()->subDays($days))->delete();
+    }
+})->dailyAt('01:30')->name('monitor:prune');

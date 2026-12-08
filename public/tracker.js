@@ -126,8 +126,66 @@
     });
   }
 
+  // Error tracking: uncaught errors and unhandled promise rejections are
+  // reported automatically. Opt out with data-errors="false" on the script
+  // tag. Report caught errors yourself with analytics.captureError(err).
+  // At most 10 distinct errors are sent per page load.
+  var errorsEnabled = script.getAttribute('data-errors') !== 'false';
+  var errorsSent = 0;
+  var errorsSeen = {};
+
+  function reportError(info) {
+    if (!errorsEnabled || errorsSent >= 10) return;
+
+    var message = String(info.message || 'Unknown error').slice(0, 1000);
+    var key = info.type + '|' + message + '|' + (info.source || '') + ':' + (info.line || '');
+    if (errorsSeen[key]) return;
+    errorsSeen[key] = true;
+    errorsSent++;
+
+    sendBeacon('/api/collect/error', {
+      domain: domain,
+      hostname: location.hostname,
+      pathname: location.pathname,
+      type: String(info.type || 'Error').slice(0, 120),
+      message: message,
+      source: info.source || undefined,
+      line: typeof info.line === 'number' ? info.line : undefined,
+      column: typeof info.column === 'number' ? info.column : undefined,
+      stack: info.stack ? String(info.stack).slice(0, 8000) : undefined,
+      handled: !!info.handled,
+    });
+  }
+
+  function errorInfo(err, handled) {
+    if (err instanceof Error || (err && typeof err === 'object' && 'message' in err)) {
+      return { type: err.name || 'Error', message: err.message, stack: err.stack, handled: handled };
+    }
+    var text;
+    try { text = typeof err === 'string' ? err : JSON.stringify(err); } catch (e) { text = String(err); }
+    return { type: 'Error', message: text, handled: handled };
+  }
+
+  window.addEventListener('error', function (e) {
+    var info = e.error ? errorInfo(e.error, false) : { type: 'Error', message: e.message, handled: false };
+    info.source = e.filename;
+    info.line = e.lineno;
+    info.column = e.colno;
+    reportError(info);
+  });
+
+  window.addEventListener('unhandledrejection', function (e) {
+    var info = errorInfo(e.reason, false);
+    if (!(e.reason instanceof Error)) info.type = 'UnhandledRejection';
+    reportError(info);
+  });
+
+  function captureError(err) {
+    reportError(errorInfo(err, true));
+  }
+
   var queued = (window.analytics && window.analytics.q) || [];
-  window.analytics = { track: track };
+  window.analytics = { track: track, captureError: captureError };
   queued.forEach(function (args) { track.apply(null, args); });
 
   // No-code events: <button data-analytics-event="Signup"

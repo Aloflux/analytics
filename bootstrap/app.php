@@ -13,7 +13,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+        $middleware->web(append: [\App\Http\Middleware\SignOutSuspendedUsers::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Keep a copy of every reported exception for the System page.
+        // Returning nothing lets Laravel keep logging as usual.
+        $exceptions->report(function (Throwable $e) {
+            app(\App\Services\Monitoring\ExceptionRecorder::class)->record($e);
+        });
     })->create();

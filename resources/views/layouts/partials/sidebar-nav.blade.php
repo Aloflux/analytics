@@ -28,12 +28,27 @@
 
                 <x-sidebar-link :href="route('sites.show', $navSite)" :site="$navSite" :class="$isCurrent ? 'font-semibold !text-ink' : ''">
                     {{ $navSite->name }}
+                    @if ($navSite->uptime_status === 'down')
+                        <span class="ms-1.5 inline-block h-1.5 w-1.5 rounded-full bg-danger align-middle" title="Down"></span>
+                    @endif
                 </x-sidebar-link>
 
                 @if ($isCurrent)
                     <div class="mb-1 ms-[1.3rem] space-y-0.5 border-s border-line ps-2.5 max-lg:block" :class="sidebarExpanded ? 'lg:block' : 'lg:hidden'">
                         <x-sidebar-link nested :href="route('sites.show', $navSite)" icon="bx-line-chart" :active="request()->routeIs('sites.show')" class="h-8 text-[13px]">
                             Dashboard
+                        </x-sidebar-link>
+                        <x-sidebar-link nested :href="route('sites.errors', $navSite)" icon="bx-bug" :active="request()->routeIs('sites.errors*')" class="h-8 text-[13px]">
+                            Errors
+                        </x-sidebar-link>
+                        <x-sidebar-link nested :href="route('sites.uptime', $navSite)" icon="bx-pulse" :active="request()->routeIs('sites.uptime')" class="h-8 text-[13px]">
+                            Uptime
+                            @if ($navSite->uptime_status === 'down')
+                                <span class="ms-1.5 inline-block h-1.5 w-1.5 rounded-full bg-danger align-middle" title="Down"></span>
+                            @endif
+                        </x-sidebar-link>
+                        <x-sidebar-link nested :href="route('sites.alerts', $navSite)" icon="bx-bell" :active="request()->routeIs('sites.alerts')" class="h-8 text-[13px]">
+                            Alerts
                         </x-sidebar-link>
                         <x-sidebar-link nested :href="route('sites.export', $navSite)" icon="bx-table" :active="request()->routeIs('sites.export')" class="h-8 text-[13px]">
                             Export
@@ -46,6 +61,16 @@
             @endforeach
         </div>
     @endif
+
+    @can('super-admin')
+        <div class="eyebrow mt-6 px-2.5 pb-1.5 max-lg:block" :class="sidebarExpanded ? 'lg:block' : 'lg:hidden'">Admin</div>
+        <x-sidebar-link :href="route('admin.users.index')" icon="bx-group" :active="request()->routeIs('admin.users.*')">
+            Users
+        </x-sidebar-link>
+        <x-sidebar-link :href="route('system')" icon="bx-server" :active="request()->routeIs('system*')">
+            System
+        </x-sidebar-link>
+    @endcan
 
     <div class="mt-auto space-y-0.5 border-t border-line pt-3">
         <button

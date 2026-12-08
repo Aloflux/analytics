@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CollectDurationRequest;
+use App\Http\Requests\CollectErrorRequest;
 use App\Http\Requests\CollectEventRequest;
 use App\Http\Requests\CollectHitRequest;
 use App\Jobs\RecordCustomEvent;
+use App\Jobs\RecordError;
 use App\Jobs\RecordHit;
 use App\Jobs\UpdateHitDuration;
 use App\Models\Site;
@@ -87,6 +89,27 @@ class CollectController extends Controller
                 pathname: $request->string('pathname')->toString(),
                 props: $request->props(),
                 hostname: $host,
+                occurredAt: $now,
+            );
+        }
+
+        return response()->noContent();
+    }
+
+    public function error(CollectErrorRequest $request): Response
+    {
+        [$host, $sites] = $this->targets($request);
+        $now = CarbonImmutable::now();
+        $details = $request->errorDetails();
+
+        foreach ($sites as $site) {
+            RecordError::dispatchSync(
+                siteId: $site->id,
+                ip: $request->ip(),
+                userAgent: (string) $request->userAgent(),
+                pathname: $request->string('pathname')->toString(),
+                hostname: $host,
+                error: $details,
                 occurredAt: $now,
             );
         }

@@ -51,6 +51,27 @@
                     @include('sites.partials.subdomain-settings', ['site' => $site, 'knownSubdomains' => $knownSubdomains])
                 </x-form-section>
 
+                <x-form-section id="monitoring" title="Monitoring" description="Catch JavaScript errors on your pages, and check the site is reachable around the clock." class="scroll-mt-20">
+                    <input type="hidden" name="monitoring" value="1">
+                    <div class="space-y-5" x-data="{ uptime: @js((bool) old('uptime_enabled', $site->uptime_enabled)) }">
+                        <x-toggle name="error_tracking_enabled" :checked="(bool) old('error_tracking_enabled', $site->error_tracking_enabled)" label="Error tracking" description="Record uncaught JavaScript errors and promise rejections sent by the tracking snippet." />
+
+                        <div class="h-px bg-line"></div>
+
+                        <x-toggle name="uptime_enabled" :checked="(bool) old('uptime_enabled', $site->uptime_enabled)" x-model="uptime" label="Uptime monitoring" description="Request the site every {{ config('analytics.uptime.interval_minutes') }} minutes and record response time and downtime." />
+
+                        <div x-show="uptime" x-transition.opacity class="space-y-5 rounded-lg border border-line bg-canvas/50 p-4">
+                            <div>
+                                <x-input-label for="uptime_url" value="URL to check" />
+                                <x-text-input id="uptime_url" name="uptime_url" type="url" class="mt-1.5" value="{{ old('uptime_url', $site->uptime_url) }}" placeholder="https://{{ $site->domain }}" />
+                                <p class="field-help">Defaults to the homepage. Use a health-check path like /status if you have one. Must be on {{ $site->domain }}.</p>
+                                <x-input-error :messages="$errors->get('uptime_url')" class="mt-2" />
+                            </div>
+                            <x-toggle name="uptime_alerts_enabled" :checked="(bool) old('uptime_alerts_enabled', $site->uptime_alerts_enabled)" label="Email me on downtime" description="Sent to {{ $site->user->email }} when the site goes down and when it recovers." />
+                        </div>
+                    </div>
+                </x-form-section>
+
                 <div class="flex justify-end lg:ps-[calc(16rem+2.5rem)]">
                     <x-primary-button>Save changes</x-primary-button>
                 </div>

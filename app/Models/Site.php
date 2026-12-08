@@ -19,14 +19,28 @@ class Site extends Model
     public const SUBDOMAINS_ALL = 'all';
     public const SUBDOMAINS_SELECTED = 'selected';
 
-    protected $fillable = ['name', 'domain', 'subdomain_mode', 'included_subdomains', 'timezone'];
+    public const UP = 'up';
+    public const DOWN = 'down';
+
+    protected $fillable = [
+        'name', 'domain', 'subdomain_mode', 'included_subdomains', 'timezone',
+        'error_tracking_enabled', 'uptime_enabled', 'uptime_url', 'uptime_alerts_enabled',
+    ];
 
     protected $attributes = [
         'subdomain_mode' => self::SUBDOMAINS_NONE,
+        'error_tracking_enabled' => true,
+        'uptime_enabled' => true,
+        'uptime_alerts_enabled' => true,
     ];
 
     protected $casts = [
         'included_subdomains' => 'array',
+        'error_tracking_enabled' => 'boolean',
+        'uptime_enabled' => 'boolean',
+        'uptime_alerts_enabled' => 'boolean',
+        'uptime_checked_at' => 'datetime',
+        'uptime_status_changed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -158,6 +172,40 @@ class Site extends Model
     public function customEvents(): HasMany
     {
         return $this->hasMany(CustomEvent::class);
+    }
+
+    public function errorGroups(): HasMany
+    {
+        return $this->hasMany(ErrorGroup::class);
+    }
+
+    public function errorEvents(): HasMany
+    {
+        return $this->hasMany(ErrorEvent::class);
+    }
+
+    public function uptimeChecks(): HasMany
+    {
+        return $this->hasMany(UptimeCheck::class);
+    }
+
+    public function alertRules(): HasMany
+    {
+        return $this->hasMany(AlertRule::class);
+    }
+
+    public function uptimeIncidents(): HasMany
+    {
+        return $this->hasMany(UptimeIncident::class);
+    }
+
+    /**
+     * The URL the uptime monitor requests: the custom one from settings,
+     * or the site's homepage over HTTPS.
+     */
+    public function uptimeTarget(): string
+    {
+        return $this->uptime_url ?: 'https://'.$this->domain;
     }
 
     public function statBreakdowns(): HasMany

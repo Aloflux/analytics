@@ -2,10 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Services\Analytics\GeoLocator;
 use App\Services\Analytics\HttpGeoLocator;
 use App\Services\Analytics\NullGeoLocator;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,6 +33,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Super admins manage users (Admin → Users) and see the System page.
+        // They get no extra rights over sites: SitePolicy stays owner-only.
+        Gate::define('super-admin', fn ($user) => $user->isSuperAdmin());
+
+        Event::listen(Login::class, function (Login $event) {
+            if ($event->user instanceof User) {
+                $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+            }
+        });
+
         // Generous but bounded: protects the ingestion endpoint from abuse
         // without needing per-site auth, which the tracking snippet can't
         // hold secretly anyway (it's public JS on the customer's page).

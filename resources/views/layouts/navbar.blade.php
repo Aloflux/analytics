@@ -17,9 +17,28 @@
             $crumbs[] = ['label' => 'Settings'];
         } elseif (request()->routeIs('sites.export')) {
             $crumbs[] = ['label' => 'Export'];
+        } elseif (request()->routeIs('sites.errors')) {
+            $crumbs[] = ['label' => 'Errors'];
+        } elseif (request()->routeIs('sites.errors.show')) {
+            $crumbs[] = ['label' => 'Errors', 'href' => route('sites.errors', $routeSite)];
+            $crumbs[] = ['label' => 'Issue #'.request()->route('error')?->id];
+        } elseif (request()->routeIs('sites.uptime')) {
+            $crumbs[] = ['label' => 'Uptime'];
+        } elseif (request()->routeIs('sites.alerts*')) {
+            $crumbs[] = ['label' => 'Alerts'];
         }
     } elseif (request()->routeIs('sites.create')) {
         $crumbs = [['label' => 'Sites', 'href' => route('sites.index')], ['label' => 'New site']];
+    } elseif (request()->routeIs('admin.users.index')) {
+        $crumbs = [['label' => 'Users']];
+    } elseif (request()->routeIs('admin.users.create')) {
+        $crumbs = [['label' => 'Users', 'href' => route('admin.users.index')], ['label' => 'New user']];
+    } elseif (request()->routeIs('admin.users.*')) {
+        $crumbs = [['label' => 'Users', 'href' => route('admin.users.index')], ['label' => request()->route('user')?->name]];
+    } elseif (request()->routeIs('system.exceptions.*')) {
+        $crumbs = [['label' => 'System', 'href' => route('system')], ['label' => 'Exception']];
+    } elseif (request()->routeIs('system')) {
+        $crumbs = [['label' => 'System']];
     } elseif (request()->routeIs('profile.*')) {
         $crumbs = [['label' => 'Account']];
     } else {
@@ -82,7 +101,12 @@
 
         <x-slot name="content">
             <div class="px-2.5 pb-2 pt-1.5">
-                <div class="truncate text-sm font-medium text-ink">{{ $user->name }}</div>
+                <div class="flex items-center gap-2 truncate text-sm font-medium text-ink">
+                    {{ $user->name }}
+                    @if ($user->isSuperAdmin())
+                        <span class="rounded bg-accent-soft px-1.5 py-px text-2xs font-semibold text-accent-ink">Super admin</span>
+                    @endif
+                </div>
                 <div class="truncate text-xs text-ink-3">{{ $user->email }}</div>
             </div>
             <div class="-mx-1 my-1 h-px bg-line"></div>

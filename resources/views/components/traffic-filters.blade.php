@@ -62,11 +62,15 @@
         <span class="hidden text-sm tabular-nums text-ink-3 sm:inline">{{ $dateSpan }}</span>
 
         <div class="ms-auto flex items-center gap-2">
+            @if ($refresh ?? false)
+                <x-refresh-picker />
+            @endif
             @if ($activeFilters->isNotEmpty())
                 <a href="{{ $filterUrl($clearAll) }}" class="btn btn-ghost btn-sm text-ink-3">
                     Clear traffic filters
                 </a>
             @endif
+            @if (count($filterOptions ?? []) > 0)
             <button
                 type="button"
                 @click="panel = ! panel"
@@ -80,6 +84,7 @@
                     <span class="-me-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-2xs font-semibold text-accent-fg">{{ $activeFilters->count() }}</span>
                 @endif
             </button>
+            @endif
         </div>
     </div>
 
@@ -119,6 +124,7 @@
     @endif
 
     {{-- Segment panel --}}
+    @if (count($filterOptions ?? []) > 0)
     <div
         x-show="panel"
         x-cloak
@@ -157,4 +163,5 @@
             @endforeach
         </div>
     </div>
+@endif
 </div>

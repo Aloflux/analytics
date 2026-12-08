@@ -11,4 +11,5 @@ Route::middleware('throttle:analytics-ingest')->group(function () {
     Route::post('/collect', [CollectController::class, 'store']);
     Route::post('/collect/duration', [CollectController::class, 'duration']);
     Route::post('/collect/event', [CollectController::class, 'event']);
+    Route::post('/collect/error', [CollectController::class, 'error']);
 });

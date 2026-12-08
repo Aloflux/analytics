@@ -27,6 +27,8 @@
         --danger-soft: 254 242 242;
         --success: 5 150 105;
         --success-soft: 236 253 245;
+        --warning: 217 119 6;
+        --warning-soft: 255 251 235;
 
         color-scheme: light;
     }
@@ -49,6 +51,8 @@
         --danger-soft: 58 22 26;
         --success: 52 211 153;
         --success-soft: 14 46 37;
+        --warning: 251 191 36;
+        --warning-soft: 52 38 10;
 
         color-scheme: dark;
     }

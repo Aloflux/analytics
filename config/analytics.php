@@ -45,4 +45,46 @@ return [
     'geoip_driver' => env('ANALYTICS_GEOIP_DRIVER', 'http'),
 
     'geoip_cache_days' => (int) env('ANALYTICS_GEOIP_CACHE_DAYS', 30),
+
+    /*
+     * JavaScript error tracking (sent by tracker.js to /api/collect/error).
+     * Occurrences older than the retention window are pruned nightly; the
+     * grouped issues themselves are kept. 0 keeps occurrences forever.
+     * The per-minute cap stops one broken deploy flooding the database.
+     */
+    'errors' => [
+        'retention_days' => (int) env('ANALYTICS_ERROR_RETENTION_DAYS', 90),
+        'max_per_site_per_minute' => (int) env('ANALYTICS_ERRORS_PER_MINUTE', 600),
+    ],
+
+    /*
+     * Record this application's own exceptions in `system_exceptions`
+     * (shown to super admins on the System page).
+     */
+    'system_exceptions' => (bool) env('ANALYTICS_RECORD_EXCEPTIONS', true),
+
+    /*
+     * Bearer token for the Prometheus-format /metrics endpoint. Leave
+     * empty to disable the endpoint (it then returns 404).
+     */
+    'metrics_token' => env('ANALYTICS_METRICS_TOKEN'),
+
+    /*
+     * Uptime monitoring. `monitor:uptime` runs every minute from the
+     * scheduler and checks each site whose last check is older than
+     * interval_minutes. A failed check is retried once after
+     * retry_delay_ms before the site is marked down.
+     *
+     * allow_private_hosts lets checks reach localhost / private networks.
+     * Leave it false in production: site domains are user supplied, so
+     * this guards against the checker being used to probe internal hosts.
+     */
+    'uptime' => [
+        'interval_minutes' => max(1, (int) env('ANALYTICS_UPTIME_INTERVAL', 5)),
+        'timeout_seconds' => (int) env('ANALYTICS_UPTIME_TIMEOUT', 10),
+        'retry_delay_ms' => (int) env('ANALYTICS_UPTIME_RETRY_DELAY_MS', 1500),
+        'slow_threshold_ms' => (int) env('ANALYTICS_UPTIME_SLOW_MS', 2000),
+        'retention_days' => (int) env('ANALYTICS_UPTIME_RETENTION_DAYS', 90),
+        'allow_private_hosts' => (bool) env('ANALYTICS_UPTIME_ALLOW_PRIVATE', false),
+    ],
 ];

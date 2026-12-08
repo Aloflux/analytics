@@ -6,6 +6,7 @@ use App\Models\Site;
 use App\Services\Analytics\GoalStats;
 use App\Services\Analytics\ReportWindow;
 use App\Services\Analytics\StatsRepository;
+use App\Services\Monitoring\UptimeStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -54,7 +55,7 @@ class SiteController extends Controller
         return redirect()->route('sites.show', $site)->with('status', 'Site added. Install the tracking snippet to start collecting data.');
     }
 
-    public function show(Request $request, Site $site, StatsRepository $stats, GoalStats $goalStats): View
+    public function show(Request $request, Site $site, StatsRepository $stats, GoalStats $goalStats, UptimeStats $uptimeStats): View
     {
         $this->authorize('view', $site);
 
@@ -101,6 +102,12 @@ class SiteController extends Controller
                     : []),
             ],
             'realtimeVisitors' => $stats->realtimeVisitorCount($site),
+            'health' => [
+                'errors' => $site->errorEvents()->whereBetween('occurred_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])->count(),
+                'unresolved' => $site->errorGroups()->where('status', 'unresolved')->count(),
+                'uptime' => $uptimeStats->uptimePercent($site, now()->subDays(30)),
+                'response' => $uptimeStats->averageResponse($site, now()->subDay()),
+            ],
         ]);
     }
 
@@ -132,6 +139,7 @@ class SiteController extends Controller
         ]);
 
         $validated += $this->subdomainSettings($request, $site->domain);
+        $validated += $this->monitoringSettings($request, $site);
 
         $site->update($validated);
 
@@ -145,6 +153,44 @@ class SiteController extends Controller
         $site->delete();
 
         return redirect()->route('sites.index')->with('status', 'Site removed.');
+    }
+
+    /**
+     * Error tracking / uptime toggles and the uptime URL. Only applied when
+     * the settings form sent them, so other callers keep current values.
+     * The uptime URL must stay on this site's domain (or a subdomain), so
+     * the checker can't be pointed at arbitrary hosts.
+     *
+     * @return array<string, mixed>
+     */
+    private function monitoringSettings(Request $request, Site $site): array
+    {
+        if (! $request->has('monitoring')) {
+            return [];
+        }
+
+        $request->validate([
+            'uptime_url' => ['nullable', 'string', 'max:2048', 'url:http,https'],
+        ]);
+
+        $url = trim((string) $request->input('uptime_url')) ?: null;
+
+        if ($url !== null) {
+            $host = Site::normalizeDomain(parse_url($url, PHP_URL_HOST) ?: '');
+
+            if ($host !== $site->domain && ! str_ends_with($host, '.'.$site->domain)) {
+                throw ValidationException::withMessages([
+                    'uptime_url' => 'The URL must be on '.$site->domain.' or one of its subdomains.',
+                ]);
+            }
+        }
+
+        return [
+            'error_tracking_enabled' => $request->boolean('error_tracking_enabled'),
+            'uptime_enabled' => $request->boolean('uptime_enabled'),
+            'uptime_alerts_enabled' => $request->boolean('uptime_alerts_enabled'),
+            'uptime_url' => $url,
+        ];
     }
 
     /**
