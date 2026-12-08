@@ -83,7 +83,7 @@
 
 @layer components {
     .card {
-        @apply rounded-xl border border-line bg-surface shadow-card;
+        @apply rounded-lg border border-line bg-surface shadow-card;
     }
 
     .eyebrow {
@@ -92,7 +92,7 @@
 
     /* Buttons */
     .btn {
-        @apply inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-medium transition
+        @apply inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3.5 text-sm font-medium transition
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas
             disabled:pointer-events-none disabled:opacity-50;
     }
@@ -126,7 +126,7 @@
 
     /* Inputs */
     .input {
-        @apply block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-card placeholder:text-ink-3
+        @apply block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-card placeholder:text-ink-3
             focus:border-accent focus:ring-1 focus:ring-accent
             disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-3;
     }
@@ -142,7 +142,7 @@
     }
 
     .chip {
-        @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-2;
+        @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-0.5 text-xs font-medium text-ink-2;
     }
 
     .inline-code {

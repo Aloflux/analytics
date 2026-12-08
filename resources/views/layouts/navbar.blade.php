@@ -94,8 +94,8 @@
 
     <x-dropdown align="right" width="64">
         <x-slot name="trigger">
-            <button type="button" class="flex items-center gap-2 rounded-full p-0.5 pe-2 transition hover:bg-subtle" aria-label="Account menu">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-canvas">
+            <button type="button" class="flex items-center gap-2 rounded-md p-0.5 pe-2 transition hover:bg-subtle" aria-label="Account menu">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-ink text-[11px] font-semibold text-canvas">
                     {{ $initials }}
                 </span>
                 <span class="hidden max-w-[10rem] truncate text-sm font-medium text-ink sm:block">{{ $user->name }}</span>

@@ -119,7 +119,7 @@
                         <p class="eyebrow !text-accent">Why it’s different</p>
                         <h2 class="mt-3 text-3xl font-semibold tracking-tight">Everything you need, nothing that follows people around</h2>
                     </div>
-                    <div class="mt-12 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="mt-12 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ($features as [$icon, $title, $body])
                             <div class="bg-surface p-6">
                                 <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
@@ -134,14 +134,14 @@
 
                 {{-- Install --}}
                 <section class="mx-auto max-w-6xl px-6 py-16">
-                    <div class="grid items-center gap-10 overflow-hidden rounded-2xl border border-line bg-surface p-8 shadow-card sm:p-12 lg:grid-cols-2">
+                    <div class="grid items-center gap-10 overflow-hidden rounded-lg border border-line bg-surface p-8 shadow-card sm:p-12 lg:grid-cols-2">
                         <div>
                             <h2 class="text-3xl font-semibold tracking-tight">Live in under a minute</h2>
                             <p class="mt-3 text-ink-2">Register your domain, copy the snippet, and paste it into your site’s layout. That’s the whole install.</p>
                             <ol class="mt-6 space-y-3 text-sm text-ink-2">
                                 @foreach (['Create an account and add your site', 'Paste the script before </body>', 'Open your dashboard and watch visitors arrive'] as $step)
                                     <li class="flex items-center gap-3">
-                                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-fg">{{ $loop->iteration }}</span>
+                                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-semibold text-accent-fg">{{ $loop->iteration }}</span>
                                         {{ $step }}
                                     </li>
                                 @endforeach

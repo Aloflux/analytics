@@ -28,7 +28,7 @@
         </x-page-header>
 
         @if ($user->isSuspended())
-            <div class="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink">
+            <div class="flex items-start gap-3 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink">
                 <i class="bx bx-block mt-px text-lg text-danger"></i>
                 <p class="flex-1">
                     <span class="font-semibold">Suspended {{ $user->suspended_at->diffForHumans() }}.</span>
@@ -38,55 +38,45 @@
         @endif
 
         {{-- Data owned --}}
-        <section class="card overflow-hidden">
-            <div class="grid grid-cols-2 gap-px border-b border-line bg-line md:grid-cols-4">
-                <x-stat class="bg-surface px-5 py-4 sm:px-6" label="Sites" :value="number_format($sites->count())" icon="bx-globe" />
-                <x-stat class="bg-surface px-5 py-4 sm:px-6" label="Pageviews stored" :value="number_format($totals['pageviews'])" icon="bx-show" />
-                <x-stat class="bg-surface px-5 py-4 sm:px-6" label="JS errors stored" :value="number_format($totals['errors'])" icon="bx-bug" />
-                <x-stat class="bg-surface px-5 py-4 sm:px-6" label="Uptime checks stored" :value="number_format($totals['checks'])" icon="bx-pulse" />
-            </div>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <x-stat class="card p-4 sm:p-5" label="Sites" :value="number_format($sites->count())" icon="bx-globe" />
+            <x-stat class="card p-4 sm:p-5" label="Pageviews stored" :value="number_format($totals['pageviews'])" icon="bx-show" />
+            <x-stat class="card p-4 sm:p-5" label="JS errors stored" :value="number_format($totals['errors'])" icon="bx-bug" />
+            <x-stat class="card p-4 sm:p-5" label="Uptime checks stored" :value="number_format($totals['checks'])" icon="bx-pulse" />
+        </div>
 
-            <div class="flex items-center justify-between px-5 py-4 sm:px-6">
+        <section class="space-y-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 class="flex items-center gap-2 text-sm font-semibold text-ink"><i class="bx bx-data text-lg text-ink-3"></i> Sites and data</h2>
                 <p class="text-xs text-ink-3">Read-only. Sites and their dashboards are managed by the owner.</p>
             </div>
 
             @if ($sites->isEmpty())
-                <p class="border-t border-line px-6 py-10 text-center text-sm text-ink-3">This user has no sites.</p>
+                <p class="card px-6 py-10 text-center text-sm text-ink-3">This user has no sites.</p>
             @elseif ($user->isSuperAdmin())
-                <p class="border-t border-line px-6 py-10 text-center text-sm text-ink-3">{{ $sites->count() }} {{ Str::plural('site', $sites->count()) }} owned before this account became a super admin. They are hidden while it is an admin and come back if admin rights are revoked.</p>
+                <p class="card px-6 py-10 text-center text-sm text-ink-3">{{ $sites->count() }} {{ Str::plural('site', $sites->count()) }} owned before this account became a super admin. They are hidden while it is an admin and come back if admin rights are revoked.</p>
             @else
-                <div class="overflow-x-auto">
-                    <table class="min-w-full text-left text-sm">
-                        <thead class="border-y border-line bg-subtle/60">
-                            <tr class="text-2xs font-semibold uppercase tracking-[0.08em] text-ink-3">
-                                <th class="px-5 py-2.5 sm:px-6">Site</th>
-                                <th class="px-5 py-2.5 text-end">Pageviews</th>
-                                <th class="px-5 py-2.5 text-end">JS errors</th>
-                                <th class="px-5 py-2.5 text-end">Checks</th>
-                                <th class="px-5 py-2.5 sm:px-6">Last pageview</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-line">
-                            @foreach ($sites as $site)
-                                <tr class="text-ink-2">
-                                    <td class="px-5 py-3 sm:px-6">
-                                        <div class="flex items-center gap-2.5">
-                                            <x-site-avatar :site="$site" size="sm" />
-                                            <div class="min-w-0">
-                                                <p class="truncate font-medium text-ink">{{ $site->domain }}</p>
-                                                <p class="text-xs text-ink-3">Added {{ $site->created_at?->format('M j, Y') }} · {{ $site->goals_count }} {{ Str::plural('goal', $site->goals_count) }} · {{ $site->alert_rules_count }} {{ Str::plural('alert', $site->alert_rules_count) }}</p>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td class="px-5 py-3 text-end tabular-nums">{{ number_format($site->events_count) }}</td>
-                                    <td class="px-5 py-3 text-end tabular-nums">{{ number_format($site->error_events_count) }}</td>
-                                    <td class="px-5 py-3 text-end tabular-nums">{{ number_format($site->uptime_checks_count) }}</td>
-                                    <td class="whitespace-nowrap px-5 py-3 text-ink-3 sm:px-6">{{ $site->events_max_occurred_at ? \Illuminate\Support\Carbon::parse($site->events_max_occurred_at)->diffForHumans() : 'Never' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    @foreach ($sites as $site)
+                        <div class="card flex flex-col gap-4 p-4 sm:p-5">
+                            <div class="flex items-center gap-2.5">
+                                <x-site-avatar :site="$site" size="md" />
+                                <div class="min-w-0">
+                                    <p class="truncate font-medium text-ink">{{ $site->domain }}</p>
+                                    <p class="truncate text-xs text-ink-3">Added {{ $site->created_at?->format('M j, Y') }} · {{ $site->goals_count }} {{ Str::plural('goal', $site->goals_count) }} · {{ $site->alert_rules_count }} {{ Str::plural('alert', $site->alert_rules_count) }}</p>
+                                </div>
+                            </div>
+                            <dl class="grid grid-cols-3 gap-2 border-t border-line pt-3 text-xs">
+                                @foreach (['Pageviews' => $site->events_count, 'JS errors' => $site->error_events_count, 'Checks' => $site->uptime_checks_count] as $term => $count)
+                                    <div>
+                                        <dt class="text-ink-3">{{ $term }}</dt>
+                                        <dd class="mt-0.5 font-medium tabular-nums text-ink">{{ number_format($count) }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                            <p class="text-xs text-ink-3">Last pageview {{ $site->events_max_occurred_at ? \Illuminate\Support\Carbon::parse($site->events_max_occurred_at)->diffForHumans() : 'never' }}</p>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </section>
@@ -142,7 +132,7 @@
                     <form method="POST" action="{{ route('admin.users.purge', $user) }}" class="p-6">
                         @csrf
                         @method('DELETE')
-                        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft text-danger"><i class="bx bx-eraser text-xl"></i></div>
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-danger-soft text-danger"><i class="bx bx-eraser text-xl"></i></div>
                         <h2 class="mt-4 text-base font-semibold text-ink">Delete all collected data for {{ $user->name }}?</h2>
                         <p class="mt-1.5 text-sm text-ink-3">Traffic, custom events, JS errors and uptime history for every site on this account are permanently deleted. Type <span class="font-medium text-ink">{{ $user->email }}</span> to confirm.</p>
                         <div class="mt-5">
@@ -170,7 +160,7 @@
                         <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="p-6">
                             @csrf
                             @method('DELETE')
-                            <div class="flex h-10 w-10 items-center justify-center rounded-full bg-danger-soft text-danger"><i class="bx bx-error text-xl"></i></div>
+                            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-danger-soft text-danger"><i class="bx bx-error text-xl"></i></div>
                             <h2 class="mt-4 text-base font-semibold text-ink">Delete {{ $user->name }}?</h2>
                             <p class="mt-1.5 text-sm text-ink-3">This permanently deletes the account, {{ $sites->count() }} {{ Str::plural('site', $sites->count()) }} and all their data. Type <span class="font-medium text-ink">{{ $user->email }}</span> to confirm.</p>
                             <div class="mt-5">

@@ -37,6 +37,19 @@ class SuperAdminTest extends TestCase
         $this->assertFalse($user->fresh()->isSuperAdmin());
     }
 
+    public function test_promoting_or_rerunning_marks_the_email_verified(): void
+    {
+        $user = User::factory()->unverified()->create(['email' => 'new@example.com']);
+
+        $this->artisan('create:super-admin', ['--email' => 'new@example.com', '--no-interaction' => true])->assertSuccessful();
+        $this->assertNotNull($user->fresh()->email_verified_at);
+
+        // An admin left unverified by an older version is fixed by re-running.
+        $user->forceFill(['email_verified_at' => null])->save();
+        $this->artisan('create:super-admin', ['--email' => 'new@example.com', '--no-interaction' => true])->assertSuccessful();
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
     public function test_command_rejects_short_passwords(): void
     {
         $this->artisan('create:super-admin', ['--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'short'])

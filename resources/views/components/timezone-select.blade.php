@@ -40,7 +40,7 @@
     <div
         x-show="open"
         x-cloak
-        class="absolute z-20 mt-1.5 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
+        class="absolute z-20 mt-1.5 w-full overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
     >
         <div class="border-b border-line p-2">
             <input

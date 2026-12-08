@@ -36,7 +36,7 @@
                     </h2>
 
                     {{-- Illustrative preview --}}
-                    <div class="mt-10 max-w-lg rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur" aria-hidden="true">
+                    <div class="mt-10 max-w-lg rounded-lg border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur" aria-hidden="true">
                         <div class="grid grid-cols-3 gap-4 border-b border-white/10 pb-4">
                             @foreach ([['Visitors', '12.4k'], ['Pageviews', '38.1k'], ['Bounce', '41%']] as [$k, $v])
                                 <div>

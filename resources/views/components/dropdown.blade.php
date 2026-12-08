@@ -30,7 +30,7 @@ $width = match ((string) $width) {
             class="absolute z-50 mt-2 {{ $width }} {{ $alignmentClasses }}"
             style="display: none;"
             @click="open = false">
-        <div class="rounded-xl border border-line bg-surface shadow-pop {{ $contentClasses }}">
+        <div class="rounded-lg border border-line bg-surface shadow-pop {{ $contentClasses }}">
             {{ $content }}
         </div>
     </div>

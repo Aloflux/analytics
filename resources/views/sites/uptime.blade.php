@@ -70,7 +70,7 @@
         </x-page-header>
 
         @if ($openIncident)
-            <div class="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink">
+            <div class="flex items-start gap-3 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink">
                 <i class="bx bx-error-circle mt-px text-lg text-danger"></i>
                 <p class="flex-1">
                     <span class="font-semibold">Down for {{ $human($openIncident->durationSeconds()) }}.</span>
@@ -81,7 +81,7 @@
 
         @unless ($site->uptime_enabled)
             <div class="card px-6 py-14 text-center">
-                <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-subtle text-ink-3"><i class="bx bx-pulse text-2xl"></i></div>
+                <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-subtle text-ink-3"><i class="bx bx-pulse text-2xl"></i></div>
                 <p class="mt-3 text-sm font-medium text-ink">Uptime monitoring is paused for this site</p>
                 <p class="mt-1 text-sm text-ink-3">Turn it on to check {{ $site->domain }} every {{ $intervalMinutes }} minutes and get an email when it goes down.</p>
                 <x-button :href="route('sites.edit', $site).'#monitoring'" class="mt-5">Monitoring settings</x-button>

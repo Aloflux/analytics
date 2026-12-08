@@ -27,7 +27,7 @@
         <section class="card overflow-hidden">
             @if ($rules->isEmpty())
                 <div class="px-6 py-14 text-center">
-                    <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent"><i class="bx bx-bell text-2xl"></i></div>
+                    <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-accent-soft text-accent"><i class="bx bx-bell text-2xl"></i></div>
                     <p class="mt-3 text-sm font-medium text-ink">No alert rules yet</p>
                     <p class="mt-1 text-sm text-ink-3">Start from a preset below, or build your own condition.</p>
                 </div>
@@ -36,7 +36,7 @@
                     @foreach ($rules as $rule)
                         @php [$stateLabel, $stateClass, $stateIcon] = $states[$rule->enabled ? $rule->state : 'no_data']; @endphp
                         <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-6 {{ $rule->enabled ? '' : 'opacity-60' }}">
-                            <span class="inline-flex w-24 shrink-0 items-center justify-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium {{ $stateClass }}">
+                            <span class="inline-flex w-24 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium {{ $stateClass }}">
                                 <i class="bx {{ $stateIcon }} text-sm"></i> {{ $rule->enabled ? $stateLabel : 'Paused' }}
                             </span>
                             <div class="min-w-0 flex-1">

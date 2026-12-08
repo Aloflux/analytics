@@ -14,7 +14,7 @@
         </x-page-header>
 
         @if ($parentSites->isNotEmpty())
-            <div class="flex items-start gap-3 rounded-xl border border-accent/25 bg-accent-soft/60 px-4 py-3 text-sm text-accent-ink">
+            <div class="flex items-start gap-3 rounded-lg border border-accent/25 bg-accent-soft/60 px-4 py-3 text-sm text-accent-ink">
                 <i class="bx bx-git-merge mt-px text-lg"></i>
                 <p>Visits here also count in {{ $parentSites->pluck('domain')->join(', ', ' and ') }}</p>
             </div>

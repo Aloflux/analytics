@@ -4,7 +4,7 @@
         x-show="show"
         x-transition.opacity
         role="status"
-        class="flex items-start gap-3 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm text-ink"
+        class="flex items-start gap-3 rounded-lg border border-success/20 bg-success-soft px-4 py-3 text-sm text-ink"
     >
         <i class="bx bx-check-circle mt-px text-lg text-success"></i>
         <p class="flex-1">{{ session('status') }}</p>
@@ -20,7 +20,7 @@
         x-show="show"
         x-transition.opacity
         role="alert"
-        class="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink"
+        class="flex items-start gap-3 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink"
     >
         <i class="bx bx-error-circle mt-px text-lg text-danger"></i>
         <p class="flex-1">{{ session('error') }}</p>

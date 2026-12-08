@@ -72,7 +72,7 @@
                             'border-accent text-ink' => $status === $value,
                             'border-transparent text-ink-3 hover:text-ink' => $status !== $value,
                         ])>
-                            {{ $label }} <span class="rounded-full bg-subtle px-1.5 text-2xs tabular-nums text-ink-2">{{ $exceptionCounts[$value] ?? 0 }}</span>
+                            {{ $label }} <span class="rounded bg-subtle px-1.5 text-2xs tabular-nums text-ink-2">{{ $exceptionCounts[$value] ?? 0 }}</span>
                         </a>
                     @endforeach
                 </div>

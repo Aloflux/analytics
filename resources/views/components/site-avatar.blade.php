@@ -7,7 +7,7 @@
         'xs' => 'h-5 w-5 rounded text-[10px]',
         'sm' => 'h-6 w-6 rounded-md text-[11px]',
         'md' => 'h-9 w-9 rounded-lg text-sm',
-        'lg' => 'h-11 w-11 rounded-xl text-base',
+        'lg' => 'h-11 w-11 rounded-lg text-base',
     ];
 @endphp
 

@@ -22,24 +22,22 @@
         </x-page-header>
 
         {{-- Accounts --}}
-        <section class="card overflow-hidden">
-            <div class="grid grid-cols-2 gap-px bg-line md:grid-cols-3 xl:grid-cols-6">
-                @foreach ([
-                    ['Users', $users['total'], 'bx-group', null, route('admin.users.index')],
-                    ['New · 7 days', $users['new_7d'], 'bx-user-plus', null, null],
-                    ['New · 30 days', $users['new_30d'], 'bx-calendar', null, null],
-                    ['Active · 30 days', $users['active_30d'], 'bx-log-in-circle', 'signed in', null],
-                    ['Suspended', $users['suspended'], 'bx-block', null, route('admin.users.index', ['filter' => 'suspended'])],
-                    ['Unverified', $users['unverified'], 'bx-envelope', null, route('admin.users.index', ['filter' => 'unverified'])],
-                ] as [$label, $value, $icon, $hint, $href])
-                    @if ($href)
-                        <a href="{{ $href }}" class="bg-surface transition hover:bg-subtle/50"><x-stat class="px-5 py-4" :label="$label" :value="number_format($value)" :icon="$icon" :hint="$hint" /></a>
-                    @else
-                        <x-stat class="bg-surface px-5 py-4" :label="$label" :value="number_format($value)" :icon="$icon" :hint="$hint" />
-                    @endif
-                @endforeach
-            </div>
-        </section>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            @foreach ([
+                ['Users', $users['total'], 'bx-group', null, route('admin.users.index')],
+                ['New · 7 days', $users['new_7d'], 'bx-user-plus', null, null],
+                ['New · 30 days', $users['new_30d'], 'bx-calendar', null, null],
+                ['Active · 30 days', $users['active_30d'], 'bx-log-in-circle', 'signed in', null],
+                ['Suspended', $users['suspended'], 'bx-block', null, route('admin.users.index', ['filter' => 'suspended'])],
+                ['Unverified', $users['unverified'], 'bx-envelope', null, route('admin.users.index', ['filter' => 'unverified'])],
+            ] as [$label, $value, $icon, $hint, $href])
+                @if ($href)
+                    <a href="{{ $href }}" class="card block p-4 transition hover:border-line-strong sm:p-5"><x-stat :label="$label" :value="number_format($value)" :icon="$icon" :hint="$hint" /></a>
+                @else
+                    <x-stat class="card p-4 sm:p-5" :label="$label" :value="number_format($value)" :icon="$icon" :hint="$hint" />
+                @endif
+            @endforeach
+        </div>
 
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
             <x-card title="Sign-ups · last 30 days" icon="bx-bar-chart-alt-2">
@@ -69,21 +67,21 @@
         </div>
 
         {{-- Platform --}}
-        <section class="card overflow-hidden">
-            <div class="flex items-center justify-between px-5 py-4 sm:px-6">
+        <section class="space-y-3">
+            <div class="flex items-center justify-between">
                 <h2 class="flex items-center gap-2 text-sm font-semibold text-ink"><i class="bx bx-server text-lg text-ink-3"></i> Platform</h2>
                 <span class="chip whitespace-nowrap {{ $tone[$overall][3] }}"><i class="bx {{ $tone[$overall][1] }} text-sm"></i> {{ $tone[$overall][2] }}</span>
             </div>
-            <div class="grid grid-cols-2 gap-px border-y border-line bg-line md:grid-cols-5">
-                <x-stat class="bg-surface px-5 py-4" label="Sites tracked" :value="number_format($platform['sites'])" icon="bx-globe" />
-                <x-stat class="bg-surface px-5 py-4" label="Sites down now" :value="number_format($platform['sites_down'])" icon="bx-pulse" />
-                <x-stat class="bg-surface px-5 py-4" label="Pageviews today" :value="number_format($platform['pageviews_today'])" icon="bx-show" />
-                <x-stat class="bg-surface px-5 py-4" label="JS errors today" :value="number_format($platform['errors_today'])" icon="bx-bug" />
-                <x-stat class="col-span-2 bg-surface px-5 py-4 md:col-span-1" label="Database size" :value="$size" icon="bx-data" />
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+                <x-stat class="card p-4 sm:p-5" label="Sites tracked" :value="number_format($platform['sites'])" icon="bx-globe" />
+                <x-stat class="card p-4 sm:p-5" label="Sites down now" :value="number_format($platform['sites_down'])" icon="bx-pulse" />
+                <x-stat class="card p-4 sm:p-5" label="Pageviews today" :value="number_format($platform['pageviews_today'])" icon="bx-show" />
+                <x-stat class="card p-4 sm:p-5" label="JS errors today" :value="number_format($platform['errors_today'])" icon="bx-bug" />
+                <x-stat class="card col-span-2 p-4 sm:p-5 md:col-span-1" label="Database size" :value="$size" icon="bx-data" />
             </div>
-            <div class="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($checks as $name => $check)
-                    <a href="{{ route('system') }}" class="flex items-center gap-2.5 bg-surface px-5 py-3 transition hover:bg-subtle/50">
+                    <a href="{{ route('system') }}" class="card flex items-center gap-2.5 px-4 py-3 transition hover:border-line-strong">
                         <i class="bx {{ $tone[$check['status']][1] }} text-lg {{ $tone[$check['status']][0] }}"></i>
                         <span class="flex-1 text-sm font-medium text-ink">{{ $name }}</span>
                         <span class="truncate text-sm tabular-nums text-ink-3">{{ $check['value'] }}</span>
@@ -95,7 +93,7 @@
         <div class="grid gap-4 lg:grid-cols-2 lg:gap-6">
             <section class="card overflow-hidden">
                 <div class="flex items-center justify-between px-5 py-4">
-                    <h2 class="flex items-center gap-2 text-sm font-semibold text-ink"><i class="bx bx-error-alt text-lg text-ink-3"></i> App exceptions <span class="rounded-full bg-subtle px-1.5 text-2xs tabular-nums text-ink-2">{{ $unresolvedExceptions }}</span></h2>
+                    <h2 class="flex items-center gap-2 text-sm font-semibold text-ink"><i class="bx bx-error-alt text-lg text-ink-3"></i> App exceptions <span class="rounded bg-subtle px-1.5 text-2xs tabular-nums text-ink-2">{{ $unresolvedExceptions }}</span></h2>
                     <a href="{{ route('system') }}" class="text-xs font-medium text-accent hover:underline">System</a>
                 </div>
                 @if ($exceptions->isEmpty())

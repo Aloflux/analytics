@@ -81,7 +81,7 @@
                 <i class="bx bx-filter-alt text-ink-3"></i>
                 Filter
                 @if ($activeFilters->isNotEmpty())
-                    <span class="-me-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-2xs font-semibold text-accent-fg">{{ $activeFilters->count() }}</span>
+                    <span class="-me-1 inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-accent px-1.5 text-2xs font-semibold text-accent-fg">{{ $activeFilters->count() }}</span>
                 @endif
             </button>
             @endif

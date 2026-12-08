@@ -19,7 +19,7 @@
                 </a>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     <h1 class="text-xl font-semibold tracking-tight text-danger sm:text-2xl">{{ $error->type }}</h1>
-                    <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize {{ $statusStyles[$error->status] }}">{{ $error->status }}</span>
+                    <span class="inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-medium capitalize {{ $statusStyles[$error->status] }}">{{ $error->status }}</span>
                 </div>
                 <p class="mt-1 break-words text-[15px] text-ink">{{ $error->message }}</p>
                 @if ($error->source)

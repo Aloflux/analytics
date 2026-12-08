@@ -15,7 +15,7 @@
         </x-page-header>
 
         @unless ($site->error_tracking_enabled)
-            <div class="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink">
+            <div class="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-ink">
                 <i class="bx bx-pause-circle mt-px text-lg text-warning"></i>
                 <p class="flex-1">Error tracking is turned off for this site, so new errors aren’t being recorded.</p>
                 <a href="{{ route('sites.edit', $site) }}#monitoring" class="font-medium text-accent hover:underline">Turn on</a>
@@ -69,14 +69,14 @@
                         ])
                     >
                         {{ $label }}
-                        <span class="rounded-full bg-subtle px-1.5 text-2xs tabular-nums text-ink-2">{{ $count }}</span>
+                        <span class="rounded bg-subtle px-1.5 text-2xs tabular-nums text-ink-2">{{ $count }}</span>
                     </a>
                 @endforeach
             </div>
 
             @if ($groups->isEmpty())
                 <div class="px-6 py-16 text-center">
-                    <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-success-soft text-success">
+                    <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-success-soft text-success">
                         <i class="bx bx-check-shield text-2xl"></i>
                     </div>
                     <p class="mt-3 text-sm font-medium text-ink">No {{ $status === 'all' ? '' : $status }} issues in this range</p>

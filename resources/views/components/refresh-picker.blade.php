@@ -36,7 +36,7 @@
         <i class="bx bx-refresh" :class="every && 'bx-spin [animation-duration:3s]'"></i>
         <span x-text="every ? options[every] : 'Auto-refresh'">Auto-refresh</span>
     </button>
-    <div x-ref="menu" hidden class="absolute end-0 z-50 mt-2 w-40 rounded-xl border border-line bg-surface p-1 shadow-pop">
+    <div x-ref="menu" hidden class="absolute end-0 z-50 mt-2 w-40 rounded-lg border border-line bg-surface p-1 shadow-pop">
         <template x-for="(label, seconds) in options" :key="seconds">
             <button type="button" class="menu-item" @click="set(seconds); $refs.menu.hidden = true">
                 <span class="flex-1" x-text="seconds == 0 ? 'Off' : 'Every ' + label"></span>

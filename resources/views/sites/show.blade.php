@@ -108,7 +108,7 @@
         <div class="grid gap-4 sm:grid-cols-2 lg:gap-6">
             <a href="{{ route('sites.uptime', $site) }}" class="card group flex items-center gap-4 p-5 transition hover:border-line-strong">
                 <span @class([
-                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
+                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg',
                     'bg-success-soft text-success' => $site->uptime_status === 'up',
                     'bg-danger-soft text-danger' => $site->uptime_status === 'down',
                     'bg-subtle text-ink-3' => ! $site->uptime_status || ! $site->uptime_enabled,
@@ -130,7 +130,7 @@
                 <i class="bx bx-chevron-right text-xl text-ink-3 transition group-hover:translate-x-0.5"></i>
             </a>
             <a href="{{ route('sites.errors', $site).'?range='.$range }}" class="card group flex items-center gap-4 p-5 transition hover:border-line-strong">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl {{ $health['unresolved'] > 0 ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success' }}">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg {{ $health['unresolved'] > 0 ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success' }}">
                     <i class="bx {{ $health['unresolved'] > 0 ? 'bx-bug' : 'bx-check-shield' }} text-2xl"></i>
                 </span>
                 <div class="min-w-0 flex-1">

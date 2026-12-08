@@ -16,7 +16,7 @@
             <div class="card relative overflow-hidden px-6 py-16 text-center sm:py-20">
                 <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(var(--accent)/0.10),transparent_60%)]"></div>
                 <div class="relative">
-                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-accent-soft text-accent">
                         <i class="bx bx-line-chart text-2xl"></i>
                     </div>
                     <h2 class="mt-5 text-lg font-semibold tracking-tight text-ink">No sites yet</h2>
@@ -28,7 +28,7 @@
                     <ol class="mx-auto mt-10 grid max-w-2xl gap-3 text-start sm:grid-cols-3">
                         @foreach (['Add your domain', 'Paste one script tag', 'Watch visitors arrive'] as $step)
                             <li class="flex items-center gap-3 rounded-lg border border-line bg-canvas/60 px-3 py-2.5 text-sm text-ink-2">
-                                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink ring-1 ring-line">{{ $loop->iteration }}</span>
+                                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface text-xs font-semibold text-ink ring-1 ring-line">{{ $loop->iteration }}</span>
                                 {{ $step }}
                             </li>
                         @endforeach
@@ -58,7 +58,7 @@
                     </a>
                 @endforeach
 
-                <a href="{{ route('sites.create') }}" class="group flex min-h-[10.5rem] flex-col items-center justify-center rounded-xl border border-dashed border-line-strong text-sm font-medium text-ink-3 transition hover:border-accent hover:bg-accent-soft/40 hover:text-accent">
+                <a href="{{ route('sites.create') }}" class="group flex min-h-[10.5rem] flex-col items-center justify-center rounded-lg border border-dashed border-line-strong text-sm font-medium text-ink-3 transition hover:border-accent hover:bg-accent-soft/40 hover:text-accent">
                     <i class="bx bx-plus text-2xl"></i>
                     <span class="mt-1">Add another site</span>
                 </a>

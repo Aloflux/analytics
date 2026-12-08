@@ -91,6 +91,7 @@ class CreateSuperAdmin extends Command
     private function promote(User $user): int
     {
         if ($user->isSuperAdmin()) {
+            $this->markVerified($user);
             $this->components->info("{$user->email} is already a super admin.");
 
             return self::SUCCESS;
@@ -107,6 +108,7 @@ class CreateSuperAdmin extends Command
         }
 
         $user->forceFill(['is_super_admin' => true])->save();
+        $this->markVerified($user);
 
         $this->components->info("{$user->email} is now a super admin.");
 
@@ -126,5 +128,16 @@ class CreateSuperAdmin extends Command
         $this->components->info("Super admin rights removed from {$email}.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Accounts made super admin from the console are trusted: whoever runs
+     * the command controls the server, so the email needs no verification.
+     */
+    private function markVerified(User $user): void
+    {
+        if ($user->email_verified_at === null) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
     }
 }
