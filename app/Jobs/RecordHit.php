@@ -36,6 +36,7 @@ class RecordHit implements ShouldQueue
         private readonly CarbonImmutable $occurredAt,
         private readonly ?string $countryCode = null,
         private readonly ?string $hostname = null,
+        private readonly ?string $release = null,
     ) {
         $this->onQueue(config('analytics.queue'));
     }
@@ -86,6 +87,7 @@ class RecordHit implements ShouldQueue
             'is_new_session' => $isNewSession,
             'duration_seconds' => $this->durationSeconds,
             'occurred_at' => $this->occurredAt,
+            'release' => $this->release,
         ]);
     }
 }

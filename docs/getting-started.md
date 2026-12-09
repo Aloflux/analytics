@@ -1,5 +1,7 @@
 # Getting started
 
+This guide gets Lookvale running locally, then adds your first site.
+
 ## Requirements
 
 - PHP 8.2+ with cURL; the `intl` extension is recommended (without it, countries show as ISO codes)

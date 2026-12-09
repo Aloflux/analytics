@@ -21,6 +21,7 @@ class CollectHitRequest extends FormRequest
             'utm_source' => ['nullable', 'string', 'max:255'],
             'utm_medium' => ['nullable', 'string', 'max:255'],
             'utm_campaign' => ['nullable', 'string', 'max:255'],
+            'release' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

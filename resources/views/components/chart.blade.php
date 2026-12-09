@@ -5,8 +5,9 @@
     annotations: [['from' => labelIndex, 'to' => labelIndex, 'label' => 'Down']] shaded spans
                  (Grafana-style region annotations, e.g. downtime incidents)
     unit:        suffix for tooltip/axis values, e.g. ' ms'
+    precision:   decimal places on the y axis (0 for counts, 2 for e.g. layout shift)
 --}}
-@props(['type' => 'line', 'labels' => [], 'series' => [], 'annotations' => [], 'unit' => '', 'height' => 'h-56 sm:h-64', 'dateLabels' => true])
+@props(['type' => 'line', 'labels' => [], 'series' => [], 'annotations' => [], 'unit' => '', 'height' => 'h-56 sm:h-64', 'dateLabels' => true, 'precision' => 0])
 
 @php
     $config = [
@@ -16,6 +17,7 @@
         'annotations' => $annotations,
         'unit' => $unit,
         'dateLabels' => $dateLabels,
+        'precision' => $precision,
     ];
 @endphp
 
@@ -114,7 +116,7 @@
                             },
                             scales: {
                                 x: { grid: { display: false }, border: { display: false }, ticks: { color: token('--ink-3'), maxRotation: 0, autoSkipPadding: 20 } },
-                                y: { beginAtZero: true, border: { display: false }, grid: { color: token('--line') }, ticks: { precision: 0, color: token('--ink-3'), padding: 8, callback: (v) => v + cfg.unit } },
+                                y: { beginAtZero: true, border: { display: false }, grid: { color: token('--line') }, ticks: { precision: cfg.precision ?? 0, color: token('--ink-3'), padding: 8, callback: (v) => v + cfg.unit } },
                             },
                         },
                     });

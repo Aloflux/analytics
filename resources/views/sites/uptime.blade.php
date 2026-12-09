@@ -59,13 +59,15 @@
             </x-slot>
             <x-slot name="actions">
                 <x-refresh-picker />
-                @if ($site->uptime_enabled)
-                    <form method="POST" action="{{ route('sites.uptime.check', $site) }}">
-                        @csrf
-                        <x-button type="submit" variant="secondary" icon="bx-play-circle">Check now</x-button>
-                    </form>
-                @endif
-                <x-button variant="secondary" :href="route('sites.edit', $site).'#monitoring'" icon="bx-cog" icon-only title="Monitoring settings" aria-label="Monitoring settings" />
+                @can('update', $site)
+                    @if ($site->uptime_enabled)
+                        <form method="POST" action="{{ route('sites.uptime.check', $site) }}">
+                            @csrf
+                            <x-button type="submit" variant="secondary" icon="bx-play-circle">Check now</x-button>
+                        </form>
+                    @endif
+                    <x-button variant="secondary" :href="route('sites.edit', $site).'#monitoring'" icon="bx-cog" icon-only title="Monitoring settings" aria-label="Monitoring settings" />
+                @endcan
             </x-slot>
         </x-page-header>
 
@@ -84,7 +86,9 @@
                 <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-subtle text-ink-3"><i class="bx bx-pulse text-2xl"></i></div>
                 <p class="mt-3 text-sm font-medium text-ink">Uptime monitoring is paused for this site</p>
                 <p class="mt-1 text-sm text-ink-3">Turn it on to check {{ $site->domain }} every {{ $intervalMinutes }} minutes and get an email when it goes down.</p>
-                <x-button :href="route('sites.edit', $site).'#monitoring'" class="mt-5">Monitoring settings</x-button>
+                @can('update', $site)
+                    <x-button :href="route('sites.edit', $site).'#monitoring'" class="mt-5">Monitoring settings</x-button>
+                @endcan
             </div>
         @endunless
 

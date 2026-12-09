@@ -231,7 +231,7 @@ class UserController extends Controller
 
         DB::transaction(function () use ($sites) {
             foreach ($sites as $site) {
-                foreach (['events', 'dailyStats', 'statBreakdowns', 'customEvents', 'errorGroups', 'errorEvents', 'uptimeChecks', 'uptimeIncidents'] as $relation) {
+                foreach (['events', 'dailyStats', 'statBreakdowns', 'customEvents', 'errorGroups', 'errorEvents', 'uptimeChecks', 'uptimeIncidents', 'webVitals'] as $relation) {
                     $site->{$relation}()->delete();
                 }
                 $site->forceFill(['uptime_status' => null, 'uptime_checked_at' => null, 'uptime_status_changed_at' => null])->save();

@@ -13,7 +13,10 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'Lookvale'),
+
+    // The company behind the product, shown as "A product of …" in footers.
+    'company' => env('APP_COMPANY', 'Aloflux Ltd'),
 
     /*
     |--------------------------------------------------------------------------

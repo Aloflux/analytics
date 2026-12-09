@@ -18,7 +18,7 @@
     <x-page>
         <x-flash />
 
-        <x-page-header title="Alerts" description="Threshold rules checked every minute. You’ll get an email at {{ $site->user->email }} when one starts firing and when it resolves.">
+        <x-page-header title="Alerts" description="Threshold rules checked every minute. Emailed to {{ $recipients->pluck('name')->join(', ', ' and ') }} when one starts firing and when it resolves, and posted to the channels below.">
             <x-slot name="actions">
                 <x-refresh-picker />
             </x-slot>
@@ -47,6 +47,7 @@
                                 <p class="text-sm font-semibold tabular-nums text-ink">{{ $rule->format($rule->last_value) }}</p>
                                 <p class="text-2xs text-ink-3">{{ $rule->last_evaluated_at ? 'checked '.$rule->last_evaluated_at->diffForHumans(short: true) : 'not checked yet' }}</p>
                             </div>
+                            @if ($canEdit)
                             <div class="flex items-center gap-1">
                                 <form method="POST" action="{{ route('sites.alerts.update', [$site, $rule]) }}">
                                     @csrf
@@ -60,12 +61,16 @@
                                     <x-button type="submit" variant="danger-ghost" size="sm" icon="bx-trash" icon-only title="Delete" aria-label="Delete rule" />
                                 </form>
                             </div>
+                            @endif
                         </li>
                     @endforeach
                 </ul>
             @endif
         </section>
 
+        @include('sites.partials.channels')
+
+        @if ($canEdit)
         <x-card title="New alert rule" icon="bx-bell-plus">
             <form
                 method="POST"
@@ -124,5 +129,6 @@
                 </div>
             </form>
         </x-card>
+        @endif
     </x-page>
 </x-app-layout>

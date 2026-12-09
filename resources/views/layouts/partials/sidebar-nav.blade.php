@@ -4,7 +4,7 @@
         <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-sm">
             <x-application-logo class="h-3.5 w-3.5 fill-current" />
         </span>
-        <span class="text-[15px] font-semibold tracking-tight max-lg:inline" :class="sidebarExpanded ? 'lg:inline' : 'lg:hidden'">Analytics</span>
+        <span class="text-[15px] font-semibold tracking-tight max-lg:inline" :class="sidebarExpanded ? 'lg:inline' : 'lg:hidden'">{{ config('app.name') }}</span>
     </a>
 </div>
 
@@ -56,6 +56,9 @@
                         <x-sidebar-link nested :href="route('sites.errors', $navSite)" icon="bx-bug" :active="request()->routeIs('sites.errors*')" class="h-8 text-[13px]">
                             Errors
                         </x-sidebar-link>
+                        <x-sidebar-link nested :href="route('sites.vitals', $navSite)" icon="bx-tachometer" :active="request()->routeIs('sites.vitals')" class="h-8 text-[13px]">
+                            Page speed
+                        </x-sidebar-link>
                         <x-sidebar-link nested :href="route('sites.uptime', $navSite)" icon="bx-pulse" :active="request()->routeIs('sites.uptime')" class="h-8 text-[13px]">
                             Uptime
                             @if ($navSite->uptime_status === 'down')
@@ -68,9 +71,14 @@
                         <x-sidebar-link nested :href="route('sites.export', $navSite)" icon="bx-table" :active="request()->routeIs('sites.export')" class="h-8 text-[13px]">
                             Export
                         </x-sidebar-link>
-                        <x-sidebar-link nested :href="route('sites.edit', $navSite)" icon="bx-cog" :active="request()->routeIs('sites.edit')" class="h-8 text-[13px]">
-                            Settings
+                        <x-sidebar-link nested :href="route('sites.members', $navSite)" icon="bx-group" :active="request()->routeIs('sites.members')" class="h-8 text-[13px]">
+                            Team
                         </x-sidebar-link>
+                        @can('update', $navSite)
+                            <x-sidebar-link nested :href="route('sites.edit', $navSite)" icon="bx-cog" :active="request()->routeIs('sites.edit')" class="h-8 text-[13px]">
+                                Settings
+                            </x-sidebar-link>
+                        @endcan
                     </div>
                 @endif
             @endforeach

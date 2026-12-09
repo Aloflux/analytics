@@ -4,6 +4,12 @@
         'resolved' => 'border-success/30 bg-success-soft text-success',
         'ignored' => 'border-line bg-subtle text-ink-2',
     ];
+    $crumbIcons = [
+        'click' => 'bx-pointer', 'navigation' => 'bx-navigation', 'fetch' => 'bx-transfer-alt',
+        'xhr' => 'bx-transfer-alt', 'console' => 'bx-terminal', 'error' => 'bx-error',
+    ];
+    $crumbs = $latestWithCrumbs?->breadcrumbs ?? [];
+    $errorTime = collect($crumbs)->max('t') ?: 0;
 @endphp
 
 <x-app-layout>
@@ -25,8 +31,22 @@
                 @if ($error->source)
                     <p class="mt-1 break-all font-mono text-xs text-ink-3">{{ $error->source }}</p>
                 @endif
+                @if ($error->first_release || $error->last_release || $error->regressed_at)
+                    <div class="mt-2.5 flex flex-wrap gap-2 text-xs">
+                        @if ($error->first_release)
+                            <a href="{{ route('sites.errors', [$site, 'release' => $error->first_release, 'status' => 'all', 'range' => $range]) }}" class="chip hover:text-ink" title="The first event of this issue came from this release"><i class="bx bx-purchase-tag text-sm text-ink-3"></i>First seen in <span class="font-mono text-ink">{{ $error->first_release }}</span></a>
+                        @endif
+                        @if ($error->last_release && $error->last_release !== $error->first_release)
+                            <span class="chip"><i class="bx bx-purchase-tag text-sm text-ink-3"></i>Latest in <span class="font-mono text-ink">{{ $error->last_release }}</span></span>
+                        @endif
+                        @if ($error->regressed_at)
+                            <span class="chip !border-danger/30 !bg-danger-soft !text-danger" title="{{ $error->regressed_at->timezone($site->timezone)->toDayDateTimeString() }}"><i class="bx bx-revision text-sm"></i>Regressed{{ $error->regressed_release ? ' in '.$error->regressed_release : '' }} · {{ $error->regressed_at->diffForHumans(short: true) }}</span>
+                        @endif
+                    </div>
+                @endif
             </div>
 
+            @can('update', $site)
             <div class="flex shrink-0 items-center gap-2">
                 @foreach (['resolved' => ['Resolve', 'bx-check', 'primary'], 'ignored' => ['Ignore', 'bx-bell-off', 'secondary'], 'unresolved' => ['Reopen', 'bx-revision', 'secondary']] as $value => [$label, $icon, $variant])
                     @continue($error->status === $value)
@@ -38,6 +58,7 @@
                     </form>
                 @endforeach
             </div>
+            @endcan
         </div>
 
         <x-traffic-filters
@@ -79,8 +100,8 @@
                 @endif
 
                 @if ($latest)
-                    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                        @foreach (['Page' => $latest->pathname, 'Browser' => $latest->browser, 'OS' => $latest->os, 'Device' => ucfirst((string) $latest->device_type)] as $term => $value)
+                    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+                        @foreach (['Page' => $latest->pathname, 'Browser' => $latest->browser, 'OS' => $latest->os, 'Device' => ucfirst((string) $latest->device_type), 'Release' => $latest->release] as $term => $value)
                             <div class="min-w-0 rounded-lg bg-subtle/60 px-3 py-2">
                                 <dt class="eyebrow">{{ $term }}</dt>
                                 <dd class="mt-0.5 truncate text-ink" title="{{ $value }}">{{ $value ?: '—' }}</dd>
@@ -91,11 +112,46 @@
             </x-card>
 
             <div class="grid content-start gap-4 lg:gap-6">
+                @if (count($topReleases) > 0)
+                    <x-breakdown title="Releases" icon="bx-purchase-tag" :rows="$topReleases" column="Events" />
+                @endif
                 <x-breakdown title="Pages" icon="bx-file" :rows="$topPages" column="Events" />
                 <x-breakdown title="Browsers" icon="bx-window" :rows="$topBrowsers" column="Events" />
                 <x-breakdown title="Operating systems" icon="bx-chip" :rows="$topOs" column="Events" />
             </div>
         </div>
+
+        <x-card title="Breadcrumbs" icon="bx-git-commit" :description="$crumbs ? 'What happened before the error · '.$latestWithCrumbs->occurred_at->timezone($site->timezone)->format('M j, H:i') : null">
+            @if ($crumbs === [])
+                <p class="rounded-lg border border-dashed border-line px-4 py-6 text-center text-sm text-ink-3">
+                    No breadcrumbs yet. They’re recorded by the current tracking snippet; events sent by older cached copies of it don’t include them.
+                </p>
+            @else
+                <ol class="relative space-y-0.5 border-s border-line ps-0">
+                    @foreach ($crumbs as $crumb)
+                        @php
+                            $offset = $errorTime && $crumb['t'] ? ($crumb['t'] - $errorTime) / 1000 : null;
+                            $isError = ($crumb['l'] ?? 'info') === 'error';
+                            $isWarning = ($crumb['l'] ?? 'info') === 'warning';
+                        @endphp
+                        <li @class([
+                            'grid grid-cols-[1.75rem_5.5rem_minmax(0,1fr)_auto] items-start gap-2 rounded-md py-1.5 pe-2 text-sm',
+                            'bg-danger-soft/60' => $loop->last && $crumb['c'] === 'error',
+                        ])>
+                            <span @class([
+                                '-ms-[0.8rem] flex h-6 w-6 items-center justify-center rounded-full border bg-surface',
+                                'border-danger/40 text-danger' => $isError,
+                                'border-warning/40 text-warning' => $isWarning,
+                                'border-line text-ink-3' => ! $isError && ! $isWarning,
+                            ])><i class="bx {{ $crumbIcons[$crumb['c']] ?? 'bx-circle' }} text-[13px]"></i></span>
+                            <span class="pt-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-ink-3">{{ $crumb['c'] }}</span>
+                            <span @class(['break-words pt-px font-mono text-[12px] leading-5', 'text-danger' => $isError, 'text-ink' => ! $isError])>{{ $crumb['m'] }}@isset($crumb['ms'])<span class="text-ink-3"> · {{ number_format($crumb['ms']) }} ms</span>@endisset</span>
+                            <span class="whitespace-nowrap pt-0.5 text-end text-2xs tabular-nums text-ink-3">{{ $offset === null ? '' : ($offset == 0 ? 'error' : number_format($offset, 1).'s') }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+            @endif
+        </x-card>
 
         <section class="card overflow-hidden">
             <div class="px-5 py-4 sm:px-6">
@@ -110,6 +166,7 @@
                             <th class="px-5 py-2.5">Browser</th>
                             <th class="px-5 py-2.5">OS</th>
                             <th class="px-5 py-2.5">Device</th>
+                            <th class="px-5 py-2.5">Release</th>
                             <th class="px-5 py-2.5 sm:px-6">Kind</th>
                         </tr>
                     </thead>
@@ -121,6 +178,7 @@
                                 <td class="whitespace-nowrap px-5 py-2.5">{{ $event->browser }}</td>
                                 <td class="whitespace-nowrap px-5 py-2.5">{{ $event->os }}</td>
                                 <td class="whitespace-nowrap px-5 py-2.5 capitalize">{{ $event->device_type }}</td>
+                                <td class="whitespace-nowrap px-5 py-2.5 font-mono text-[0.8125rem]">{{ $event->release ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-5 py-2.5 sm:px-6">{{ $event->handled ? 'Captured' : 'Uncaught' }}</td>
                             </tr>
                         @endforeach

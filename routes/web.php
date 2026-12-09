@@ -7,6 +7,9 @@ use App\Http\Controllers\GoalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\MetricsController;
 use App\Http\Controllers\SiteAlertController;
+use App\Http\Controllers\SiteChannelController;
+use App\Http\Controllers\SiteMemberController;
+use App\Http\Controllers\SiteVitalsController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SystemController;
 use App\Http\Controllers\SiteErrorController;
@@ -42,6 +45,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/sites/{site}/alerts', [SiteAlertController::class, 'store'])->name('sites.alerts.store');
         Route::patch('/sites/{site}/alerts/{rule}', [SiteAlertController::class, 'update'])->name('sites.alerts.update');
         Route::delete('/sites/{site}/alerts/{rule}', [SiteAlertController::class, 'destroy'])->name('sites.alerts.destroy');
+
+        Route::post('/sites/{site}/channels', [SiteChannelController::class, 'store'])->name('sites.channels.store');
+        Route::patch('/sites/{site}/channels/{channel}', [SiteChannelController::class, 'update'])->name('sites.channels.update');
+        Route::delete('/sites/{site}/channels/{channel}', [SiteChannelController::class, 'destroy'])->name('sites.channels.destroy');
+        Route::post('/sites/{site}/channels/{channel}/test', [SiteChannelController::class, 'test'])->middleware('throttle:10,1')->name('sites.channels.test');
+
+        Route::get('/sites/{site}/vitals', [SiteVitalsController::class, 'show'])->name('sites.vitals');
+
+        Route::get('/sites/{site}/members', [SiteMemberController::class, 'index'])->name('sites.members');
+        Route::post('/sites/{site}/members', [SiteMemberController::class, 'store'])->middleware('throttle:20,1')->name('sites.members.store');
+        Route::patch('/sites/{site}/members/{member}', [SiteMemberController::class, 'update'])->name('sites.members.update');
+        Route::delete('/sites/{site}/members/{member}', [SiteMemberController::class, 'destroy'])->name('sites.members.destroy');
     });
 
     // Super admin: accounts and the platform, never individual sites.

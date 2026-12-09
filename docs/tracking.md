@@ -12,6 +12,8 @@ Paste it right before `</body>`. The snippet with your host already filled in is
 | --- | --- | --- |
 | `data-site` | the page's hostname | The site's domain as registered here |
 | `data-errors` | `true` | Set to `"false"` to turn off [error tracking](error-tracking.md) on that page |
+| `data-vitals` | `true` | Set to `"false"` to turn off [page speed](web-vitals.md) measurement on that page |
+| `data-release` | none | Your app's version or commit SHA, e.g. `"1.4.2"` (max 64 characters). See [Releases](#releases) |
 
 ## What it records
 
@@ -19,9 +21,24 @@ Paste it right before `</body>`. The snippet with your host already filled in is
 - **Time on page**: sent with `sendBeacon` to `POST /api/collect/duration` when the tab is hidden, the page unloads or the route changes.
 - **Single-page apps**: `history.pushState`, `replaceState` and `popstate` count as new pageviews, so React, Vue, Livewire and similar routers work without extra code.
 - **Custom events**: see below.
-- **JavaScript errors**: see [Error tracking](error-tracking.md).
+- **JavaScript errors** with breadcrumbs: see [Error tracking](error-tracking.md).
+- **Page speed** (Core Web Vitals): see [Page speed](web-vitals.md).
 
 The script uses no cookies and no `localStorage`, and does no fingerprinting. It locates its own `<script>` tag even when `document.currentScript` is unavailable, and derives the API host from its own `src`, so the same file works locally and in production.
+
+## Releases
+
+Set `data-release` to the version of the site that's running. Fill it in from your build or deploy (a version number, or the git commit SHA) so it changes with every release:
+
+```html
+<script defer src="https://your-analytics-host/tracker.js" data-site="example.com" data-release="1.4.2"></script>
+```
+
+The release is stored on pageviews, errors and page speed samples. That gives you, per release:
+
+- which release an issue was **first seen in**, and which release it **regressed in** after being resolved,
+- **crash-free sessions**, error counts and new issues (Errors page → Release health),
+- p75 LCP, INP and CLS (Page speed page → Releases).
 
 ## Custom events
 

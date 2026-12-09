@@ -24,8 +24,17 @@
 
   var apiBase = script.src.replace(/\/tracker\.js.*$/, '');
   var domain = script.getAttribute('data-site') || location.hostname;
+  // Optional app version, e.g. data-release="1.4.2" or a commit SHA. Ties
+  // errors, sessions and page speed to the release that produced them.
+  var release = (script.getAttribute('data-release') || '').trim().slice(0, 64) || undefined;
   var pageStart = Date.now();
   var currentPath = null;
+
+  // Removes the query string and fragment from a URL so tokens, emails and
+  // other personal data in them are never sent.
+  function scrubUrl(url) {
+    return String(url || '').split(/[?#]/)[0].slice(0, 300);
+  }
 
   function utmParam(name) {
     return new URLSearchParams(location.search).get(name) || undefined;
@@ -59,6 +68,7 @@
       utm_source: utmParam('utm_source'),
       utm_medium: utmParam('utm_medium'),
       utm_campaign: utmParam('utm_campaign'),
+      release: release,
     });
   }
 
@@ -75,24 +85,122 @@
     });
   }
 
+  // Breadcrumbs: the last few things the visitor did (clicks, page
+  // changes, network requests, console messages), sent along with an error
+  // so you can see what led up to it. Kept in memory only, never sent on
+  // their own. URLs lose their query strings; text is truncated.
+  var breadcrumbs = [];
+  var MAX_BREADCRUMBS = 30;
+
+  function addBreadcrumb(category, message, level, data) {
+    breadcrumbs.push({
+      t: Date.now(),
+      c: category,
+      m: String(message).slice(0, 300),
+      l: level || 'info',
+      d: data,
+    });
+    if (breadcrumbs.length > MAX_BREADCRUMBS) breadcrumbs.shift();
+  }
+
+  function describeElement(el) {
+    if (!el || !el.tagName) return 'unknown';
+    var text = el.tagName.toLowerCase();
+    if (el.id) text += '#' + el.id;
+    else if (typeof el.className === 'string' && el.className.trim()) {
+      text += '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.');
+    }
+    // Never record what was typed into form fields, only visible labels.
+    var label = el.getAttribute('aria-label') || el.getAttribute('data-analytics-event');
+    if (!label && /^(button|a)$/.test(el.tagName.toLowerCase())) label = (el.textContent || '').trim();
+    if (label) text += ' "' + label.replace(/\s+/g, ' ').slice(0, 60) + '"';
+    return text;
+  }
+
   // Single-page apps: treat client-side route changes as new pageviews.
+  function routeChanged() {
+    if (location.pathname !== currentPath) {
+      addBreadcrumb('navigation', (currentPath || '') + ' → ' + location.pathname);
+      reportDuration();
+      trackPageview();
+    }
+  }
   ['pushState', 'replaceState'].forEach(function (method) {
     var original = history[method];
     history[method] = function () {
       var result = original.apply(this, arguments);
-      if (location.pathname !== currentPath) {
-        reportDuration();
-        trackPageview();
-      }
+      routeChanged();
       return result;
     };
   });
-  window.addEventListener('popstate', function () {
-    if (location.pathname !== currentPath) {
-      reportDuration();
-      trackPageview();
-    }
+  window.addEventListener('popstate', routeChanged);
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('a,button,input,select,textarea,label,[role="button"],[data-analytics-event]') || e.target : e.target;
+    addBreadcrumb('click', describeElement(el));
+  }, true);
+
+  ['error', 'warn'].forEach(function (level) {
+    if (!window.console || typeof console[level] !== 'function') return;
+    var original = console[level];
+    console[level] = function () {
+      try {
+        var parts = [];
+        for (var i = 0; i < arguments.length && i < 5; i++) {
+          var arg = arguments[i];
+          parts.push(arg instanceof Error ? arg.name + ': ' + arg.message : typeof arg === 'object' ? safeJson(arg) : String(arg));
+        }
+        addBreadcrumb('console', parts.join(' '), level === 'warn' ? 'warning' : 'error');
+      } catch (e) {}
+      return original.apply(this, arguments);
+    };
   });
+
+  function safeJson(value) {
+    try { return JSON.stringify(value).slice(0, 200); } catch (e) { return String(value); }
+  }
+
+  function isOwnRequest(url) {
+    return String(url).indexOf(apiBase + '/api/collect') === 0;
+  }
+
+  if (window.fetch) {
+    var originalFetch = window.fetch;
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+      var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      var started = Date.now();
+      var promise = originalFetch.apply(this, arguments);
+      if (isOwnRequest(url)) return promise;
+      promise.then(function (response) {
+        addBreadcrumb('fetch', method + ' ' + scrubUrl(url) + ' → ' + response.status, response.status >= 400 ? 'error' : 'info', { ms: Date.now() - started });
+      }, function () {
+        addBreadcrumb('fetch', method + ' ' + scrubUrl(url) + ' → failed', 'error', { ms: Date.now() - started });
+      });
+      return promise;
+    };
+  }
+
+  if (window.XMLHttpRequest) {
+    var xhrOpen = XMLHttpRequest.prototype.open;
+    var xhrSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      this.__lv = { method: String(method || 'GET').toUpperCase(), url: String(url) };
+      return xhrOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function () {
+      var xhr = this;
+      var info = xhr.__lv;
+      if (info && !isOwnRequest(info.url)) {
+        var started = Date.now();
+        xhr.addEventListener('loadend', function () {
+          var status = xhr.status || 0;
+          addBreadcrumb('xhr', info.method + ' ' + scrubUrl(info.url) + ' → ' + (status || 'failed'), status === 0 || status >= 400 ? 'error' : 'info', { ms: Date.now() - started });
+        });
+      }
+      return xhrSend.apply(this, arguments);
+    };
+  }
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') reportDuration();
@@ -143,6 +251,10 @@
     errorsSeen[key] = true;
     errorsSent++;
 
+    // The error itself is the last breadcrumb, so the trail can be shown
+    // as "n seconds before the error" (and it precedes any later error).
+    addBreadcrumb('error', String(info.type || 'Error') + ': ' + message, 'error');
+
     sendBeacon('/api/collect/error', {
       domain: domain,
       hostname: location.hostname,
@@ -154,6 +266,8 @@
       column: typeof info.column === 'number' ? info.column : undefined,
       stack: info.stack ? String(info.stack).slice(0, 8000) : undefined,
       handled: !!info.handled,
+      release: release,
+      breadcrumbs: breadcrumbs.slice(),
     });
   }
 
@@ -206,5 +320,106 @@
     track(el.getAttribute('data-analytics-event'), props);
   }, true);
 
+  // Web Vitals: real-user page speed for the page as first loaded.
+  // LCP, INP and CLS are Google's Core Web Vitals; FCP and TTFB help
+  // explain them. Sent once, when the page is hidden or closed. Opt out
+  // with data-vitals="false".
+  var vitalsEnabled = script.getAttribute('data-vitals') !== 'false' && typeof PerformanceObserver === 'function';
+  var vitals = {};
+  var vitalsPath = location.pathname;
+  var vitalsSent = false;
+
+  function observe(type, callback, options) {
+    try {
+      var supported = PerformanceObserver.supportedEntryTypes || [];
+      if (supported.indexOf(type) === -1) return null;
+      var observer = new PerformanceObserver(function (list) { list.getEntries().forEach(callback); });
+      observer.observe(Object.assign({ type: type, buffered: true }, options || {}));
+      return observer;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  if (vitalsEnabled) {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav && nav.responseStart > 0) vitals.TTFB = Math.max(0, nav.responseStart - (nav.activationStart || 0));
+
+    observe('paint', function (entry) {
+      if (entry.name === 'first-contentful-paint') vitals.FCP = Math.max(0, entry.startTime - ((nav && nav.activationStart) || 0));
+    });
+
+    // Largest contentful paint stops updating after the first interaction.
+    var lcpFinal = false;
+    observe('largest-contentful-paint', function (entry) {
+      if (!lcpFinal) vitals.LCP = Math.max(0, entry.startTime - ((nav && nav.activationStart) || 0));
+    });
+    ['keydown', 'pointerdown'].forEach(function (type) {
+      addEventListener(type, function () { lcpFinal = true; }, { once: true, capture: true });
+    });
+
+    // Cumulative layout shift: the largest burst of shifts (session
+    // windows of at most 5s, with gaps under 1s), ignoring shifts right
+    // after user input.
+    var clsWindow = 0, clsWindowStart = 0, clsLast = 0;
+    vitals.CLS = 0;
+    observe('layout-shift', function (entry) {
+      if (entry.hadRecentInput) return;
+      if (clsWindow && entry.startTime - clsLast < 1000 && entry.startTime - clsWindowStart < 5000) {
+        clsWindow += entry.value;
+      } else {
+        clsWindow = entry.value;
+        clsWindowStart = entry.startTime;
+      }
+      clsLast = entry.startTime;
+      if (clsWindow > vitals.CLS) vitals.CLS = clsWindow;
+    });
+
+    // Interaction to next paint: the slowest interaction, or roughly the
+    // 98th percentile on pages with many interactions.
+    var interactions = {};
+    observe('event', function (entry) {
+      if (!entry.interactionId) return;
+      interactions[entry.interactionId] = Math.max(interactions[entry.interactionId] || 0, entry.duration);
+    }, { durationThreshold: 16 });
+    observe('first-input', function (entry) {
+      var id = entry.interactionId || 'first';
+      interactions[id] = Math.max(interactions[id] || 0, entry.duration);
+    });
+
+    function currentInp() {
+      var durations = Object.keys(interactions).map(function (k) { return interactions[k]; }).sort(function (a, b) { return b - a; });
+      if (!durations.length) return undefined;
+      return durations[Math.min(durations.length - 1, Math.floor(durations.length / 50))];
+    }
+
+    function sendVitals() {
+      if (vitalsSent) return;
+      var inp = currentInp();
+      if (inp !== undefined) vitals.INP = inp;
+      var metrics = {};
+      Object.keys(vitals).forEach(function (name) {
+        var value = vitals[name];
+        if (typeof value === 'number' && isFinite(value)) metrics[name] = name === 'CLS' ? Math.round(value * 10000) / 10000 : Math.round(value);
+      });
+      // A page closed before anything painted has nothing worth reporting.
+      if (metrics.LCP === undefined && metrics.FCP === undefined) return;
+      vitalsSent = true;
+      sendBeacon('/api/collect/vitals', {
+        domain: domain,
+        hostname: location.hostname,
+        pathname: vitalsPath,
+        release: release,
+        metrics: metrics,
+      });
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') sendVitals();
+    });
+    window.addEventListener('pagehide', sendVitals);
+  }
+
+  addBreadcrumb('navigation', 'page load ' + location.pathname);
   trackPageview();
 })();

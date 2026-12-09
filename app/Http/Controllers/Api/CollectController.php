@@ -7,13 +7,16 @@ use App\Http\Requests\CollectDurationRequest;
 use App\Http\Requests\CollectErrorRequest;
 use App\Http\Requests\CollectEventRequest;
 use App\Http\Requests\CollectHitRequest;
+use App\Http\Requests\CollectVitalsRequest;
 use App\Jobs\RecordCustomEvent;
 use App\Jobs\RecordError;
 use App\Jobs\RecordHit;
+use App\Jobs\RecordWebVitals;
 use App\Jobs\UpdateHitDuration;
 use App\Models\Site;
 use App\Services\Analytics\CollectSiteCache;
 use App\Services\Analytics\CountryCode;
+use App\Services\Monitoring\Release;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -52,6 +55,7 @@ class CollectController extends Controller
                 occurredAt: $now,
                 countryCode: $this->requestCountry($request),
                 hostname: $host,
+                release: Release::normalize($request->input('release')),
             );
         }
 
@@ -111,6 +115,29 @@ class CollectController extends Controller
                 hostname: $host,
                 error: $details,
                 occurredAt: $now,
+            );
+        }
+
+        return response()->noContent();
+    }
+
+    public function vitals(CollectVitalsRequest $request): Response
+    {
+        [, $sites] = $this->targets($request);
+        $metrics = $request->metrics();
+
+        if ($metrics === []) {
+            return response()->noContent();
+        }
+
+        foreach ($sites as $site) {
+            RecordWebVitals::dispatchSync(
+                siteId: $site->id,
+                userAgent: (string) $request->userAgent(),
+                pathname: $request->string('pathname')->toString(),
+                metrics: $metrics,
+                release: Release::normalize($request->input('release')),
+                occurredAt: CarbonImmutable::now(),
             );
         }
 

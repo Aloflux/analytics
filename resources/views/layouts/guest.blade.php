@@ -21,7 +21,7 @@
                     </div>
                 </div>
 
-                <p class="text-xs text-ink-3">Cookie-free analytics · No consent banner required</p>
+                <p class="text-xs text-ink-3">{{ config('app.name') }} is a product of {{ config('app.company') }}</p>
             </div>
 
             {{-- Brand column --}}

@@ -3,8 +3,13 @@
 namespace App\Policies;
 
 use App\Models\Site;
+use App\Models\SiteMember;
 use App\Models\User;
 
+/**
+ * Owner: everything. Editor: everything except deleting the site and
+ * managing who has access. Viewer: reports only.
+ */
 class SitePolicy
 {
     /**
@@ -23,7 +28,7 @@ class SitePolicy
 
     public function view(User $user, Site $site): bool
     {
-        return $user->id === $site->user_id;
+        return $site->roleOf($user) !== null;
     }
 
     public function create(User $user): bool
@@ -31,12 +36,19 @@ class SitePolicy
         return true;
     }
 
+    /** Settings, goals, alert rules, channels, issue status, manual checks. */
     public function update(User $user, Site $site): bool
+    {
+        return in_array($site->roleOf($user), ['owner', SiteMember::EDITOR], true);
+    }
+
+    public function delete(User $user, Site $site): bool
     {
         return $user->id === $site->user_id;
     }
 
-    public function delete(User $user, Site $site): bool
+    /** Add people, change their role, remove them. */
+    public function manageMembers(User $user, Site $site): bool
     {
         return $user->id === $site->user_id;
     }

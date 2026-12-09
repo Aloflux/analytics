@@ -11,14 +11,16 @@ Visitor loads a tracked page
 public/tracker.js ──POST /api/collect────────► CollectController ──► RecordHit ──────────► events
         ├────────POST /api/collect/duration──►                    ──► UpdateHitDuration ─► events.duration_seconds
         ├────────POST /api/collect/event─────►                    ──► RecordCustomEvent ─► custom_events
-        └────────POST /api/collect/error─────►                    ──► RecordError ───────► error_groups + error_events
+        ├────────POST /api/collect/error─────►                    ──► RecordError ───────► error_groups + error_events
+        └────────POST /api/collect/vitals────►                    ──► RecordWebVitals ───► web_vitals
 ```
 
 - The endpoints are public, CORS-open and rate limited (`analytics-ingest`).
 - `CollectController` resolves the target site(s) from the `Origin` host via `CollectSiteCache`. One host can feed a subdomain site and its opted-in parent at the same time.
 - Jobs run with `dispatchSync`, so the row exists before the `204` is returned and no queue worker is needed.
 - `RecordHit` drops crawlers, builds the daily-rotating visitor hash (`VisitorIdentity`), de-duplicates refreshes, resolves the session, parses the user agent and resolves the country.
-- `RecordError` uses the same identity, fingerprints the error (`ErrorGroup::fingerprint`), upserts the issue with `createOrFirst`, reopens resolved issues and applies the per-site rate cap.
+- `RecordError` uses the same identity, fingerprints the error (`ErrorGroup::fingerprint`), upserts the issue with `createOrFirst`, records first / last / regressed-in release, reopens resolved issues, applies the per-site rate cap, and posts new and regressed issues to the site's channels (`ChannelNotifier`, after the response is sent).
+- `RecordWebVitals` drops crawlers and stores one rated row per metric; nothing identifying the visitor is kept.
 
 ## Reading
 
@@ -31,8 +33,13 @@ Monitoring reads go through `UptimeStats` (availability, response series, daily 
 ```
 scheduler (every minute)
    ├── monitor:uptime ─► UptimeMonitor ─► uptime_checks, uptime_incidents, sites.uptime_status ─► SiteDown / SiteRecovered mail
+   │                                                                                            └► ChannelNotifier (uptime.down / uptime.up)
    └── monitor:alerts ─► AlertEvaluator ─► alert_rules.state ─► AlertStateChanged mail
+                                         ├► ChannelNotifier (alert.firing / alert.resolved)
                                          └► scheduler heartbeat (cache)
+
+Mail goes to Site::alertRecipients(): the owner and editors. ChannelNotifier posts to the site's
+Slack / Discord / webhook channels subscribed to the event and records the result on the channel.
 
 any reported exception ─► bootstrap/app.php report() ─► ExceptionRecorder ─► system_exceptions
 ```
@@ -43,16 +50,19 @@ any reported exception ─► bootstrap/app.php report() ─► ExceptionRecorde
 | --- | --- |
 | `users` | Dashboard accounts; `is_super_admin`, `suspended_at` / `suspension_reason`, `last_login_at` |
 | `sites` | Tracked properties: domain, timezone, subdomain mode, monitoring toggles, uptime URL and current status |
-| `events` | One row per pageview |
+| `events` | One row per pageview (with `release` when the snippet sets it) |
 | `daily_stats` | Per-site, per-day totals (rollup) |
 | `stat_breakdowns` | Per-site, per-day, per-dimension rows (rollup) |
 | `custom_events` | `analytics.track()` / `data-analytics-event` events |
 | `goals` | Event or page conversion goals |
 | `error_groups` | JS error issues: fingerprint, type, message, source, status, counts |
-| `error_events` | Individual JS error occurrences with stack, page and user agent details |
+| `error_events` | Individual JS error occurrences with stack, page, user agent details, release and breadcrumbs |
 | `uptime_checks` | One row per check: up/down, status code, response time, error |
 | `uptime_incidents` | Downtime periods with cause, start and end |
 | `alert_rules` | Threshold rules with their current state and last value |
+| `web_vitals` | One row per Web Vitals metric per page load: page, value, rating, device, release |
+| `notification_channels` | Slack / Discord / webhook destinations per site; URL encrypted, events subscribed, last delivery result |
+| `site_members` | Viewers and editors of a site besides its owner |
 | `system_exceptions` | This app's own exceptions, grouped |
 | `admin_activities` | Audit trail of super-admin actions on user accounts |
 

@@ -1,5 +1,6 @@
 @php
     $snippet = '<script defer src="'.url('/tracker.js').'" data-site="'.$site->domain.'"></script>';
+    $releaseSnippet = '<script defer src="'.url('/tracker.js').'" data-site="'.$site->domain.'" data-release="1.4.2"></script>';
     $awaitingData = $overview['pageviews'] === 0;
 @endphp
 
@@ -26,7 +27,9 @@
             </x-slot>
             <x-slot name="actions">
                 <x-button variant="secondary" :href="$exportUrl" icon="bx-download">Export</x-button>
-                <x-button variant="secondary" :href="route('sites.edit', $site)" icon="bx-cog" icon-only title="Settings" aria-label="Settings" />
+                @can('update', $site)
+                    <x-button variant="secondary" :href="route('sites.edit', $site)" icon="bx-cog" icon-only title="Settings" aria-label="Settings" />
+                @endcan
             </x-slot>
         </x-page-header>
 
@@ -78,6 +81,10 @@
                         <span x-text="copied ? 'Copied' : 'Copy'">Copy</span>
                     </button>
                 </div>
+                <p class="mt-4 text-sm text-ink-2">
+                    Optional: add <code class="inline-code">data-release</code> with your app’s version or commit SHA. Errors then show which release introduced them, and the Errors page shows crash-free sessions per release.
+                </p>
+                <pre class="code-block mt-2"><code>{{ $releaseSnippet }}</code></pre>
             </div>
         </details>
 
@@ -105,7 +112,7 @@
         </section>
 
         {{-- Health --}}
-        <div class="grid gap-4 sm:grid-cols-2 lg:gap-6">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
             <a href="{{ route('sites.uptime', $site) }}" class="card group flex items-center gap-4 p-5 transition hover:border-line-strong">
                 <span @class([
                     'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg',
@@ -136,6 +143,23 @@
                 <div class="min-w-0 flex-1">
                     <p class="text-sm font-semibold text-ink">Errors · {{ number_format($health['errors']) }} in range</p>
                     <p class="mt-0.5 text-sm text-ink-3">{{ $health['unresolved'] }} unresolved {{ Str::plural('issue', $health['unresolved']) }}</p>
+                </div>
+                <i class="bx bx-chevron-right text-xl text-ink-3 transition group-hover:translate-x-0.5"></i>
+            </a>
+            @php
+                $lcpRating = $health['lcp'] === null ? null : \App\Models\WebVital::rate('LCP', $health['lcp']);
+            @endphp
+            <a href="{{ route('sites.vitals', $site).'?range='.$range }}" class="card group flex items-center gap-4 p-5 transition hover:border-line-strong sm:col-span-2 lg:col-span-1">
+                <span @class([
+                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg',
+                    'bg-success-soft text-success' => $lcpRating === 'good',
+                    'bg-warning-soft text-warning' => $lcpRating === 'needs-improvement',
+                    'bg-danger-soft text-danger' => $lcpRating === 'poor',
+                    'bg-subtle text-ink-3' => $lcpRating === null,
+                ])><i class="bx bx-tachometer text-2xl"></i></span>
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm font-semibold text-ink">Page speed · {{ $lcpRating === null ? 'No data yet' : ['good' => 'Good', 'needs-improvement' => 'Needs improvement', 'poor' => 'Poor'][$lcpRating] }}</p>
+                    <p class="mt-0.5 text-sm text-ink-3">{{ $health['lcp'] === null ? 'Measured from real visits' : 'LCP '.\App\Models\WebVital::format('LCP', $health['lcp']).' at p75' }}</p>
                 </div>
                 <i class="bx bx-chevron-right text-xl text-ink-3 transition group-hover:translate-x-0.5"></i>
             </a>

@@ -2,7 +2,7 @@
     <x-slot name="title">Sites</x-slot>
 
     <x-page>
-        <x-page-header title="Sites" description="Properties you’re collecting analytics for.">
+        <x-page-header title="Sites" description="Sites you own, and sites others have shared with you.">
             @if ($sites->isNotEmpty())
                 <x-slot name="actions">
                     <x-button :href="route('sites.create')" icon="bx-plus">Add site</x-button>
@@ -53,7 +53,12 @@
                                 <span class="h-1.5 w-1.5 rounded-full {{ $site->pageviews_today > 0 ? 'bg-success' : 'bg-line-strong' }}"></span>
                                 {{ number_format($site->pageviews_today) }} views today
                             </p>
-                            <span class="chip max-w-[50%]"><i class="bx bx-world text-sm text-ink-3"></i><span class="truncate">{{ $site->timezone }}</span></span>
+                            @php $role = $site->roleOf(auth()->user()); @endphp
+                            @if ($role !== 'owner')
+                                <span class="chip max-w-[50%]" title="Shared with you by {{ $site->user->name }}"><i class="bx bx-group text-sm text-ink-3"></i><span class="truncate">{{ ucfirst($role) }}</span></span>
+                            @else
+                                <span class="chip max-w-[50%]"><i class="bx bx-world text-sm text-ink-3"></i><span class="truncate">{{ $site->timezone }}</span></span>
+                            @endif
                         </div>
                     </a>
                 @endforeach

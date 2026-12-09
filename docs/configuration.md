@@ -2,6 +2,13 @@
 
 All app-specific settings live in `config/analytics.php` and are read from `.env`. Standard Laravel settings (`APP_*`, `DB_*`, `MAIL_*`, `QUEUE_CONNECTION`, `CACHE_STORE`) work as usual.
 
+## Branding
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `APP_NAME` | `Lookvale` | Product name in the sidebar, page titles, sign-in screens and as the email sender name |
+| `APP_COMPANY` | `Aloflux Ltd` | Shown as "A product of …" on the welcome page and sign-in screens |
+
 ## Traffic
 
 | Variable | Default | Meaning |
@@ -22,6 +29,12 @@ All app-specific settings live in `config/analytics.php` and are read from `.env
 | `ANALYTICS_ERROR_RETENTION_DAYS` | `90` | Prune JS error occurrences older than this. Issues are kept. `0` keeps everything. |
 | `ANALYTICS_ERRORS_PER_MINUTE` | `600` | Maximum stored occurrences per site per minute. `0` means no cap. |
 | `ANALYTICS_RECORD_EXCEPTIONS` | `true` | Store this app's own exceptions for the System page |
+
+## Page speed
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ANALYTICS_VITALS_RETENTION_DAYS` | `90` | Prune Web Vitals samples older than this. `0` keeps everything. |
 
 ## Uptime monitoring
 

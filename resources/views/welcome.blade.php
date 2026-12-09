@@ -13,7 +13,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         @include('layouts.partials.head')
-        <title>{{ config('app.name') }} &mdash; self-hosted, cookie-free website analytics</title>
+        <title>{{ config('app.name') }} &mdash; traffic, errors and uptime for every site you run</title>
     </head>
     <body class="bg-canvas font-sans text-ink antialiased">
         <div class="relative isolate flex min-h-screen flex-col overflow-hidden">
@@ -168,7 +168,7 @@
                         <x-application-logo class="h-3.5 w-3.5 fill-current text-accent" />
                         {{ config('app.name') }}
                     </span>
-                    <span>Cookie-free analytics</span>
+                    <span>A product of {{ config('app.company') }} · © {{ date('Y') }}</span>
                 </div>
             </footer>
         </div>

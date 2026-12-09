@@ -6,6 +6,7 @@ use App\Models\Site;
 use App\Services\Analytics\GoalStats;
 use App\Services\Analytics\ReportWindow;
 use App\Services\Analytics\StatsRepository;
+use App\Services\Analytics\VitalsStats;
 use App\Services\Monitoring\UptimeStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,8 @@ class SiteController extends Controller
 {
     public function index(Request $request): View
     {
-        $sites = $request->user()->sites()
+        $sites = $request->user()->accessibleSites()
+            ->with(['members', 'user'])
             ->withCount(['events as pageviews_today' => fn ($query) => $query->whereDate('occurred_at', today())])
             ->latest()
             ->get();
@@ -55,7 +57,7 @@ class SiteController extends Controller
         return redirect()->route('sites.show', $site)->with('status', 'Site added. Install the tracking snippet to start collecting data.');
     }
 
-    public function show(Request $request, Site $site, StatsRepository $stats, GoalStats $goalStats, UptimeStats $uptimeStats): View
+    public function show(Request $request, Site $site, StatsRepository $stats, GoalStats $goalStats, UptimeStats $uptimeStats, VitalsStats $vitals): View
     {
         $this->authorize('view', $site);
 
@@ -107,6 +109,7 @@ class SiteController extends Controller
                 'unresolved' => $site->errorGroups()->where('status', 'unresolved')->count(),
                 'uptime' => $uptimeStats->uptimePercent($site, now()->subDays(30)),
                 'response' => $uptimeStats->averageResponse($site, now()->subDay()),
+                'lcp' => $vitals->p75($vitals->query($site, $from, $to)->where('metric', 'LCP')),
             ],
         ]);
     }

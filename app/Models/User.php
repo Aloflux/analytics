@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -71,8 +72,28 @@ class User extends Authenticatable
         return $this->suspended_at !== null;
     }
 
+    /** Sites this user owns. */
     public function sites(): HasMany
     {
         return $this->hasMany(Site::class);
+    }
+
+    /** Sites other owners have shared with this user. */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(SiteMember::class);
+    }
+
+    /**
+     * Every site this user can open: the ones they own plus the ones
+     * shared with them.
+     *
+     * @return Builder<Site>
+     */
+    public function accessibleSites(): Builder
+    {
+        return Site::query()->where(fn (Builder $query) => $query
+            ->where('user_id', $this->id)
+            ->orWhereIn('id', SiteMember::query()->select('site_id')->where('user_id', $this->id)));
     }
 }

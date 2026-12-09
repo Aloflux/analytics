@@ -15,6 +15,7 @@ class ErrorEvent extends Model
     protected $fillable = [
         'error_group_id', 'site_id', 'hostname', 'pathname', 'stack', 'line', 'column',
         'handled', 'browser', 'os', 'device_type', 'visitor_hash', 'session_id', 'occurred_at',
+        'release', 'breadcrumbs',
     ];
 
     protected function casts(): array
@@ -24,6 +25,7 @@ class ErrorEvent extends Model
             'line' => 'integer',
             'column' => 'integer',
             'occurred_at' => 'datetime',
+            'breadcrumbs' => 'array',
         ];
     }
 

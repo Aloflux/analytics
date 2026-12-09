@@ -67,7 +67,7 @@
                                 <p class="field-help">Defaults to the homepage. Use a health-check path like /status if you have one. Must be on {{ $site->domain }}.</p>
                                 <x-input-error :messages="$errors->get('uptime_url')" class="mt-2" />
                             </div>
-                            <x-toggle name="uptime_alerts_enabled" :checked="(bool) old('uptime_alerts_enabled', $site->uptime_alerts_enabled)" label="Email me on downtime" description="Sent to {{ $site->user->email }} when the site goes down and when it recovers." />
+                            <x-toggle name="uptime_alerts_enabled" :checked="(bool) old('uptime_alerts_enabled', $site->uptime_alerts_enabled)" label="Email on downtime" description="Sent to the owner and editors when the site goes down and when it recovers. Slack, Discord and webhooks are set up on the Alerts page." />
                         </div>
                     </div>
                 </x-form-section>
@@ -147,6 +147,7 @@
                 </details>
             </x-form-section>
 
+            @can('delete', $site)
             <x-form-section title="Danger zone" description="Irreversible actions for this site." tone="danger">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -160,6 +161,7 @@
                     </form>
                 </div>
             </x-form-section>
+            @endcan
         </div>
     </x-page>
 </x-app-layout>

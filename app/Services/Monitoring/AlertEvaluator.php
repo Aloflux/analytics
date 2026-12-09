@@ -5,20 +5,25 @@ namespace App\Services\Monitoring;
 use App\Models\AlertRule;
 use App\Notifications\AlertStateChanged;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Evaluates threshold alert rules, Grafana style: each rule reads one
  * metric over a trailing window and moves between ok / firing / no_data.
- * The site owner is emailed when a rule starts firing and when it
- * resolves.
+ * The site owner and editors are emailed, and the site's notification
+ * channels posted to, when a rule starts firing and when it resolves.
  */
 class AlertEvaluator
 {
+    public function __construct(private readonly ChannelNotifier $channels)
+    {
+    }
+
     public function evaluateAll(): int
     {
         $count = 0;
 
-        AlertRule::query()->where('enabled', true)->with('site.user')->chunkById(200, function ($rules) use (&$count) {
+        AlertRule::query()->where('enabled', true)->with(['site.user', 'site.members.user'])->chunkById(200, function ($rules) use (&$count) {
             foreach ($rules as $rule) {
                 $this->evaluate($rule);
                 $count++;
@@ -47,8 +52,18 @@ class AlertEvaluator
 
         $changed = ($state === AlertRule::FIRING) !== ($previous === AlertRule::FIRING);
 
-        if ($changed && $rule->site?->user) {
-            $rule->site->user->notify(new AlertStateChanged($rule, $state === AlertRule::FIRING));
+        if ($changed && $rule->site) {
+            $firing = $state === AlertRule::FIRING;
+            Notification::send($rule->site->alertRecipients(), new AlertStateChanged($rule, $firing));
+
+            $this->channels->send($rule->site, $firing ? 'alert.firing' : 'alert.resolved', [
+                'title' => ($firing ? 'Alert firing: ' : 'Alert resolved: ').$rule->name,
+                'text' => 'Condition: '.$rule->condition(),
+                'url' => route('sites.alerts', $rule->site),
+                'tone' => $firing ? 'danger' : 'success',
+                'fields' => ['Site' => $rule->site->domain, 'Current value' => $rule->format($rule->last_value)],
+                'data' => ['rule_id' => $rule->id, 'metric' => $rule->metric, 'value' => $rule->last_value, 'threshold' => $rule->threshold],
+            ]);
         }
     }
 

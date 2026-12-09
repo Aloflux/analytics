@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         @include('layouts.partials.head')
-        <title>{{ isset($title) ? $title.' · Analytics' : 'Analytics' }}</title>
+        <title>{{ isset($title) ? $title.' · '.config('app.name') : config('app.name') }}</title>
     </head>
     <body class="min-h-screen bg-canvas font-sans text-ink antialiased">
         <div

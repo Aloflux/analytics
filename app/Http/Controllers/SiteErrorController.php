@@ -25,8 +25,10 @@ class SiteErrorController extends Controller
         $window = ReportWindow::fromRequest($request, $site);
         [$start, $end] = [$window->from->copy()->startOfDay(), $window->to->copy()->endOfDay()];
         $status = in_array($request->query('status'), [...ErrorGroup::STATUSES, 'all'], true) ? $request->query('status') : ErrorGroup::UNRESOLVED;
+        $release = is_string($request->query('release')) && $request->query('release') !== '' ? mb_substr($request->query('release'), 0, 64) : null;
 
-        $events = fn () => $site->errorEvents()->whereBetween('occurred_at', [$start, $end]);
+        $events = fn () => $site->errorEvents()->whereBetween('occurred_at', [$start, $end])
+            ->when($release, fn ($q) => $q->where('release', $release));
 
         $inRange = $events()
             ->select('error_group_id', DB::raw('count(*) as hits'), DB::raw('count(distinct visitor_hash) as visitors'))
@@ -53,7 +55,9 @@ class SiteErrorController extends Controller
             ->pluck('total', 'status');
 
         $errorSessions = (int) $events()->whereNotNull('session_id')->distinct()->count('session_id');
-        $sessions = (int) $site->events()->whereBetween('occurred_at', [$start, $end])->distinct()->count('session_id');
+        $sessions = (int) $site->events()->whereBetween('occurred_at', [$start, $end])
+            ->when($release, fn ($q) => $q->where('release', $release))
+            ->distinct()->count('session_id');
 
         return view('sites.errors.index', [
             'site' => $site,
@@ -63,8 +67,10 @@ class SiteErrorController extends Controller
             'from' => $window->from,
             'to' => $window->to,
             'earliest' => $window->earliest,
-            'filterUrl' => fn (array $overrides = []) => $window->url('sites.errors', $site, ['status' => $status, ...$overrides]),
+            'filterUrl' => fn (array $overrides = []) => $window->url('sites.errors', $site, ['status' => $status, 'release' => $release, ...$overrides]),
             'status' => $status,
+            'release' => $release,
+            'releases' => $release ? collect() : $this->releaseHealth($site, $start, $end),
             'statusCounts' => $statusCounts,
             'groups' => $groups,
             'totals' => [
@@ -112,6 +118,14 @@ class SiteErrorController extends Controller
             'topPages' => $breakdown('pathname'),
             'topBrowsers' => $breakdown('browser'),
             'topOs' => $breakdown('os'),
+            'topReleases' => $events()->whereNotNull('release')
+                ->select('release as value', DB::raw('count(*) as visitors'))
+                ->groupBy('release')
+                ->orderByDesc('visitors')
+                ->limit(6)
+                ->get()
+                ->all(),
+            'latestWithCrumbs' => $error->events()->whereNotNull('breadcrumbs')->latest('occurred_at')->first(),
         ]);
     }
 
@@ -131,6 +145,52 @@ class SiteErrorController extends Controller
             ErrorGroup::RESOLVED => 'Issue resolved. It will reopen if the error happens again.',
             ErrorGroup::IGNORED => 'Issue ignored.',
             default => 'Issue reopened.',
+        });
+    }
+
+    /**
+     * Crash-free sessions, error counts and new issues for the most recent
+     * releases (set with data-release on the snippet) seen in the range.
+     *
+     * @return \Illuminate\Support\Collection<int, array{release: string, sessions: int, error_sessions: int, crash_free: ?float, errors: int, new_issues: int, latest: Carbon}>
+     */
+    private function releaseHealth(Site $site, Carbon $start, Carbon $end)
+    {
+        $rows = $site->events()->whereBetween('occurred_at', [$start, $end])->whereNotNull('release')
+            ->select('release', DB::raw('count(distinct session_id) as sessions'), DB::raw('max(occurred_at) as latest'))
+            ->groupBy('release')
+            ->orderByDesc('latest')
+            ->limit(8)
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+
+        $names = $rows->pluck('release');
+        $errors = $site->errorEvents()->whereBetween('occurred_at', [$start, $end])->whereIn('release', $names)
+            ->select('release', DB::raw('count(*) as errors'), DB::raw('count(distinct session_id) as error_sessions'))
+            ->groupBy('release')
+            ->get()
+            ->keyBy('release');
+        $newIssues = $site->errorGroups()->whereIn('first_release', $names)
+            ->select('first_release', DB::raw('count(*) as total'))
+            ->groupBy('first_release')
+            ->pluck('total', 'first_release');
+
+        return $rows->map(function ($row) use ($errors, $newIssues) {
+            $sessions = (int) $row->sessions;
+            $errorSessions = (int) ($errors[$row->release]->error_sessions ?? 0);
+
+            return [
+                'release' => $row->release,
+                'sessions' => $sessions,
+                'error_sessions' => $errorSessions,
+                'crash_free' => $sessions > 0 ? round(max(0, 1 - $errorSessions / $sessions) * 100, 1) : null,
+                'errors' => (int) ($errors[$row->release]->errors ?? 0),
+                'new_issues' => (int) ($newIssues[$row->release] ?? 0),
+                'latest' => Carbon::parse($row->latest),
+            ];
         });
     }
 

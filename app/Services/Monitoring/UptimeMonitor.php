@@ -7,6 +7,7 @@ use App\Models\UptimeCheck;
 use App\Models\UptimeIncident;
 use App\Notifications\SiteDown;
 use App\Notifications\SiteRecovered;
+use Carbon\CarbonInterval;
 use GuzzleHttp\Psr7\Uri;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
@@ -21,7 +23,8 @@ use Throwable;
 
 /**
  * Requests each site's homepage (or custom URL), records the result, and
- * opens or closes downtime incidents, alerting the owner on each change.
+ * opens or closes downtime incidents, alerting the owner, editors and the
+ * site's notification channels on each change.
  *
  * A site is "up" when it answers with a status below 400 within the
  * timeout. A failure is retried once before the site is marked down, so a
@@ -187,13 +190,38 @@ class UptimeMonitor
             return [$check, $incident];
         });
 
-        if ($site->uptime_alerts_enabled && $incident && $site->user) {
-            $site->user->notify($current === Site::DOWN
-                ? new SiteDown($site, $incident)
-                : new SiteRecovered($site, $incident));
+        if ($incident) {
+            $this->announce($site, $incident, $current === Site::DOWN);
         }
 
         return $check;
+    }
+
+    /**
+     * Emails the owner and editors (when downtime emails are on) and posts
+     * to the site's channels that subscribe to uptime events.
+     */
+    private function announce(Site $site, UptimeIncident $incident, bool $down): void
+    {
+        if ($site->uptime_alerts_enabled) {
+            Notification::send($site->alertRecipients(), $down ? new SiteDown($site, $incident) : new SiteRecovered($site, $incident));
+        }
+
+        app(ChannelNotifier::class)->send($site, $down ? 'uptime.down' : 'uptime.up', [
+            'title' => $down ? "{$site->domain} is down" : "{$site->domain} is back up",
+            'text' => $down
+                ? "Couldn’t reach {$site->uptimeTarget()}: {$incident->cause}"
+                : "{$site->uptimeTarget()} is responding again after ".CarbonInterval::seconds($incident->durationSeconds())->cascade()->forHumans(['short' => true, 'parts' => 2]).' of downtime.',
+            'url' => route('sites.uptime', $site),
+            'tone' => $down ? 'danger' : 'success',
+            'fields' => array_filter(['URL' => $site->uptimeTarget(), 'Status code' => $incident->status_code ? (string) $incident->status_code : null]),
+            'data' => [
+                'incident_id' => $incident->id,
+                'cause' => $incident->cause,
+                'started_at' => $incident->started_at?->toIso8601String(),
+                'resolved_at' => $incident->resolved_at?->toIso8601String(),
+            ],
+        ]);
     }
 
     /**

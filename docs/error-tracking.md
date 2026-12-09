@@ -43,14 +43,37 @@ TypeError: Cannot read properties of undefined (reading 'id') at item 43   /app.
 | Affected visitors | Distinct (daily) visitor hashes that hit an error |
 | Crash-free sessions | Share of sessions with no error |
 
-Below that are an errors-per-day chart and the issue list, with tabs for **Unresolved / Resolved / Ignored / All**. Issues first seen within 24 hours carry a **New** badge.
+Below that are an errors-per-day chart, **Release health** (when the snippet sets `data-release`), and the issue list, with tabs for **Unresolved / Resolved / Ignored / All**. Issues first seen within 24 hours carry a **New** badge, and issues that came back after being resolved in the last 7 days carry a **Regressed** badge.
 
 Opening an issue shows:
 
 - Its occurrence chart, first and last seen, and all-time count
-- The stack trace from the most recent occurrence, plus the page, browser, OS and device it happened on
-- Breakdowns by page, browser and operating system
+- The stack trace from the most recent occurrence, plus the page, browser, OS, device and release it happened on
+- First seen in / latest in / regressed in release
+- **Breadcrumbs** from the most recent occurrence ([below](#breadcrumbs))
+- Breakdowns by release, page, browser and operating system
 - The 20 most recent occurrences, each marked uncaught or captured
+
+## Breadcrumbs
+
+The snippet keeps the last 30 things that happened on the page in memory and sends them with each error. Nothing is sent on its own.
+
+| Kind | Recorded |
+| --- | --- |
+| `navigation` | Page load and client-side route changes (`/cart → /checkout`) |
+| `click` | The clicked element: tag, id or first two classes, and the label of buttons and links (`button#pay "Pay now"`). Never what was typed into a field |
+| `fetch` / `xhr` | Method, URL **without its query string**, status and duration. The snippet's own requests are left out |
+| `console` | `console.error` and `console.warn` messages |
+| `error` | Earlier errors on the page, and the error itself as the last item |
+
+The issue page shows them as a timeline, timed relative to the error. The server drops unknown kinds, strips query strings again and caps each message at 300 characters.
+
+## Releases
+
+Add `data-release="1.4.2"` (or a commit SHA) to the script tag. Then:
+
+- each issue records the release it was **first seen in**, the **latest** release it happened in, and the release it **regressed in** if it came back after being resolved,
+- **Release health** on the Errors page lists the latest 8 releases in the period with sessions, crash-free sessions, errors and new issues. Click one to filter the Errors page to that release.
 
 ## Resolving and ignoring
 
@@ -66,4 +89,4 @@ Opening an issue shows:
 - Occurrences older than `ANALYTICS_ERROR_RETENTION_DAYS` (default 90) are pruned nightly. Issues and their all-time counts are kept.
 - Errors use the same anonymous daily visitor hash as pageviews. No IP addresses or user identifiers are stored.
 
-Want an email when errors spike? Add an [alert rule](alerts.md) on **JavaScript errors**.
+Want an email when errors spike? Add an [alert rule](alerts.md) on **JavaScript errors**. To hear about every new or regressed issue, add a [notification channel](alerts.md#notification-channels).

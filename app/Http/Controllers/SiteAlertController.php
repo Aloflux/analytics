@@ -12,12 +12,15 @@ use Illuminate\View\View;
 
 class SiteAlertController extends Controller
 {
-    public function index(Site $site): View
+    public function index(Request $request, Site $site): View
     {
         $this->authorize('view', $site);
 
         return view('sites.alerts', [
             'site' => $site,
+            'canEdit' => $request->user()->can('update', $site),
+            'channels' => $site->notificationChannels()->orderBy('name')->get(),
+            'recipients' => $site->alertRecipients(),
             'rules' => $site->alertRules()->orderByRaw("case state when 'firing' then 0 when 'no_data' then 1 else 2 end")->orderBy('name')->get(),
         ]);
     }

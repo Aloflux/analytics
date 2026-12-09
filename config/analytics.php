@@ -58,6 +58,15 @@ return [
     ],
 
     /*
+     * Web Vitals (page speed) samples sent by tracker.js to
+     * /api/collect/vitals. Pruned nightly after retention_days; 0 keeps
+     * them forever.
+     */
+    'vitals' => [
+        'retention_days' => (int) env('ANALYTICS_VITALS_RETENTION_DAYS', 90),
+    ],
+
+    /*
      * Record this application's own exceptions in `system_exceptions`
      * (shown to super admins on the System page).
      */

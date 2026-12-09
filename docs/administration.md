@@ -8,11 +8,11 @@ There are two kinds of account, and they don't overlap.
 | --- | --- | --- |
 | **Job** | Runs their own sites | Runs the platform: accounts and system health |
 | **Lands on** | All sites | Admin → Overview |
-| **Sidebar** | All sites, Add site, their sites (Dashboard, Errors, Uptime, Alerts, Export, Settings) | Overview, Users, Activity log, System |
-| **Sites** | Add, edit and delete their own; dashboards, filters, goals, events, export | None. Can't own, open, create or change any site |
+| **Sidebar** | All sites, Add site, their sites (Dashboard, Errors, Page speed, Uptime, Alerts, Export, Team, Settings) | Overview, Users, Activity log, System |
+| **Sites** | Add, edit and delete their own; share them as viewer or editor ([Team access](team-access.md)); dashboards, filters, goals, events, export | None. Can't own, open, create or change any site, or be added to one |
 | **Monitoring** | Error tracking, uptime, alert rules and emails for their sites | Platform health and this app's own exceptions |
 | **Accounts** | Their own profile, password and account deletion | Every account: create, edit, suspend, export, delete data, delete ([below](#user-management)) |
-| **Can see** | Only their own sites | Account details and, per user, each site's domain and data totals (read-only). Never site dashboards or analytics |
+| **Can see** | Their own sites and sites shared with them | Account details and, per user, each site's domain and data totals (read-only). Never site dashboards or analytics |
 | **Created by** | Signing up, or a super admin's invite | The console only (`create:super-admin`) |
 
 The account menu shows a **Super admin** badge. If you need to track your own sites as well, use a separate regular account.

@@ -208,6 +208,59 @@ class Site extends Model
         return $this->uptime_url ?: 'https://'.$this->domain;
     }
 
+    public function webVitals(): HasMany
+    {
+        return $this->hasMany(WebVital::class);
+    }
+
+    public function notificationChannels(): HasMany
+    {
+        return $this->hasMany(NotificationChannel::class);
+    }
+
+    public function members(): HasMany
+    {
+        return $this->hasMany(SiteMember::class);
+    }
+
+    /**
+     * The user's role on this site: "owner", "editor", "viewer", or null
+     * when they have no access.
+     */
+    public function roleOf(?User $user): ?string
+    {
+        if (! $user) {
+            return null;
+        }
+
+        if ($user->id === $this->user_id) {
+            return 'owner';
+        }
+
+        $member = $this->relationLoaded('members')
+            ? $this->members->firstWhere('user_id', $user->id)
+            : $this->members()->where('user_id', $user->id)->first();
+
+        return $member?->role;
+    }
+
+    /**
+     * Who gets alert and downtime emails: the owner and every editor,
+     * skipping suspended accounts.
+     *
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    public function alertRecipients()
+    {
+        $members = $this->relationLoaded('members') ? $this->members->loadMissing('user') : $this->members()->with('user')->get();
+        $editors = $members->where('role', SiteMember::EDITOR)->pluck('user');
+
+        return collect([$this->user])->merge($editors)
+            ->filter(fn (?User $user) => $user && ! $user->isSuspended())
+            ->unique('id')
+            ->values();
+    }
+
     public function statBreakdowns(): HasMany
     {
         return $this->hasMany(StatBreakdown::class);

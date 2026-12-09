@@ -4,6 +4,7 @@ use App\Models\CustomEvent;
 use App\Models\ErrorEvent;
 use App\Models\Event;
 use App\Models\UptimeCheck;
+use App\Models\WebVital;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -42,5 +43,9 @@ Schedule::call(function () {
 
     if (($days = (int) config('analytics.errors.retention_days')) > 0) {
         ErrorEvent::query()->where('occurred_at', '<', now()->subDays($days))->delete();
+    }
+
+    if (($days = (int) config('analytics.vitals.retention_days')) > 0) {
+        WebVital::query()->where('occurred_at', '<', now()->subDays($days))->delete();
     }
 })->dailyAt('01:30')->name('monitor:prune');

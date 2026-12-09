@@ -21,6 +21,7 @@ class ErrorGroup extends Model
     protected $fillable = [
         'site_id', 'fingerprint', 'type', 'message', 'source', 'status',
         'occurrences', 'first_seen_at', 'last_seen_at', 'resolved_at',
+        'first_release', 'last_release', 'regressed_release', 'regressed_at',
     ];
 
     protected function casts(): array
@@ -30,6 +31,7 @@ class ErrorGroup extends Model
             'first_seen_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'regressed_at' => 'datetime',
         ];
     }
 
