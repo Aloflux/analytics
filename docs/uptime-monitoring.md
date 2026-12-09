@@ -38,7 +38,7 @@ Emails go to the site owner's account address. Turn them off under **Settings â†
 - **Incidents**: cause, start and end time, duration, and whether it's still ongoing
 - **Check now** and **Auto-refresh** buttons
 
-The site dashboard shows a compact Uptime health card, and the sidebar shows a red dot next to any site that is currently down.
+The site dashboard shows a compact Uptime health card, and the sidebar's site switcher shows a red dot next to any site that is currently down.
 
 ## Settings
 

@@ -18,6 +18,7 @@ class ActivityController extends Controller
         'reactivated' => 'Reactivated',
         'password_reset' => 'Password reset sent',
         'exported' => 'Exported data',
+        'viewed_as' => 'Viewed as',
         'purged_data' => 'Deleted collected data',
         'deleted' => 'Deleted account',
     ];

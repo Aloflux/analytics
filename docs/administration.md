@@ -8,7 +8,7 @@ There are two kinds of account, and they don't overlap.
 | --- | --- | --- |
 | **Job** | Runs their own sites | Runs the platform: accounts and system health |
 | **Lands on** | All sites | Admin → Overview |
-| **Sidebar** | All sites, Add site, their sites (Dashboard, Errors, Page speed, Uptime, Alerts, Export, Team, Settings) | Overview, Users, Activity log, System |
+| **Sidebar** | Site switcher, then the selected site's Dashboard, Errors, Page speed, Uptime, Alerts, Export, Team, Settings; All sites, Add site | Overview, Users, Activity log, System |
 | **Sites** | Add, edit and delete their own; share them as viewer or editor ([Team access](team-access.md)); dashboards, filters, goals, events, export | None. Can't own, open, create or change any site, or be added to one |
 | **Monitoring** | Error tracking, uptime, alert rules and emails for their sites | Platform health and this app's own exceptions |
 | **Accounts** | Their own profile, password and account deletion | Every account: create, edit, suspend, export, delete data, delete ([below](#user-management)) |
@@ -76,6 +76,18 @@ The `is_super_admin` flag can only be set from the console. It is not mass-assig
 | Delete collected data | Deletes everything tracked for all the account's sites (traffic, custom events, JavaScript errors, uptime history) and keeps the account and its site settings, so tracking continues from zero. For a reset the user asked for. You must type the account's email to confirm. |
 | Delete account | Deletes the account, all its sites and all their data. You must type the account's email to confirm. |
 | Admin activity | The audit trail for this account (see below). |
+
+### View as
+
+**View as** on a user's page shows the app exactly as that person sees it: their sites, shared sites, dashboards, errors and settings pages. Use it to answer "why can't I see X?" without asking for screenshots.
+
+- **Read-only.** Saving, deleting, adding people and CSV downloads are refused with a message. The only actions that work are **Back to admin** and signing out (which signs you out completely).
+- **Clearly marked.** A banner across the top names the account you're viewing. Admin pages are closed until you go back.
+- **Time-limited.** It ends on its own after 60 minutes.
+- **Audited.** Starting it adds a "Viewed as" entry to the [activity log](#activity-log).
+- Not available for your own account, other super admins or suspended accounts.
+
+Your own sign-in never changes, so the person you're viewing isn't signed out and doesn't see anything.
 
 ### Suspension
 

@@ -19,6 +19,12 @@
                 {{ $user->email }} · joined {{ $user->created_at?->format('M j, Y') }} · last sign-in {{ $user->last_login_at?->diffForHumans() ?? 'never' }}
             </x-slot>
             <x-slot name="actions">
+                @unless ($user->isSuperAdmin() || $user->isSuspended() || $user->is(auth()->user()))
+                    <form method="POST" action="{{ route('admin.users.view-as', $user) }}">
+                        @csrf
+                        <x-button type="submit" variant="secondary" icon="bx-show">View as</x-button>
+                    </form>
+                @endunless
                 <form method="POST" action="{{ route('admin.users.password-reset', $user) }}">
                     @csrf
                     <x-button type="submit" variant="secondary" icon="bx-key">Send password reset</x-button>

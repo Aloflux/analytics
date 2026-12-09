@@ -13,7 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
-        $middleware->web(append: [\App\Http\Middleware\SignOutSuspendedUsers::class]);
+        $middleware->web(append: [
+            \App\Http\Middleware\SignOutSuspendedUsers::class,
+            \App\Http\Middleware\ViewAsUser::class,
+        ]);
         $middleware->alias(['members' => \App\Http\Middleware\KeepSuperAdminsOutOfSites::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -2,9 +2,11 @@
 
 ## Sites
 
-**All sites** lists every site you own or that's been [shared with you](team-access.md) with today's pageviews and a coloured initial. Your own sites show their timezone; shared ones show your role. A red dot next to a site in the sidebar means its last uptime check failed.
+**All sites** lists every site you own or that's been [shared with you](team-access.md) with today's pageviews and a coloured initial. Your own sites show their timezone; shared ones show your role. A red dot next to a site means its last uptime check failed.
 
-Opening a site expands it in the sidebar with: **Dashboard**, **Errors**, **Page speed**, **Uptime**, **Alerts**, **Export**, **Team** and **Settings** (Settings only for the owner and editors).
+The **site switcher** at the top of the sidebar shows the selected site. Click it to pick another one: the list is searchable once you have more than five sites (type to filter, arrow keys to move, Enter to open the first match), shows your role on shared sites and a red dot on sites that are down. Switching keeps you in the same section, so going from Errors on one site lands on Errors for the next. The last site you opened stays selected on pages like All sites and Profile.
+
+Below the switcher are the selected site's sections: **Dashboard**, **Errors**, **Page speed**, **Uptime**, **Alerts**, **Export**, **Team** and **Settings** (Settings only for the owner and editors).
 
 ## Site dashboard
 

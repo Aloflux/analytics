@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ActivityController as AdminActivityController;
 use App\Http\Controllers\Admin\HomeController as AdminHomeController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\ViewAsController;
 use App\Http\Controllers\GoalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\MetricsController;
@@ -76,6 +77,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/{user}/password-reset', [AdminUserController::class, 'sendPasswordReset'])->middleware('throttle:6,1')->name('password-reset');
             Route::get('/{user}/export', [AdminUserController::class, 'export'])->name('export');
             Route::delete('/{user}/data', [AdminUserController::class, 'purgeData'])->name('purge');
+            Route::post('/{user}/view-as', [ViewAsController::class, 'start'])->middleware('throttle:20,1')->name('view-as');
         });
 
         Route::prefix('system')->group(function () {
@@ -88,6 +90,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    // Ends a super admin's read-only "view as" (see ViewAsUser).
+    Route::post('/view-as/stop', [ViewAsController::class, 'stop'])->name('view-as.stop');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

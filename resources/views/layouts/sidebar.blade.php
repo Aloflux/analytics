@@ -1,7 +1,23 @@
 @php
     // Super admins don't work with sites, so their sidebar lists none.
-    $navSites = Auth::user()->isSuperAdmin() ? collect() : Auth::user()->accessibleSites()->latest()->get();
-    $currentSite = request()->route('site');
+    $navUser = Auth::user();
+    $navSites = $navUser->isSuperAdmin()
+        ? collect()
+        : $navUser->accessibleSites()
+            ->with(['members' => fn ($query) => $query->where('user_id', $navUser->id)])
+            ->orderBy('name')
+            ->get();
+
+    // The selected site is the one in the URL; elsewhere (All sites, profile)
+    // the sidebar keeps showing the last site opened so its pages stay one click away.
+    $routeSite = request()->route('site');
+    $routeSiteId = $routeSite instanceof \App\Models\Site ? $routeSite->id : null;
+
+    if ($routeSiteId && $navSites->contains('id', $routeSiteId)) {
+        session(['sidebar_site' => $routeSiteId]);
+    }
+
+    $currentSite = $navSites->firstWhere('id', $routeSiteId ?? session('sidebar_site'));
 @endphp
 
 {{-- Desktop sidebar --}}

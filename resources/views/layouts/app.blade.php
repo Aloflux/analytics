@@ -12,6 +12,7 @@
             :class="sidebarExpanded ? 'lg:ps-64' : 'lg:ps-[4.25rem]'"
         >
             @include('layouts.sidebar')
+            @include('layouts.partials.view-as-banner')
             @include('layouts.navbar')
 
             <main>
