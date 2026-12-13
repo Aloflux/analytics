@@ -14,7 +14,7 @@ class UptimeIncident extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['site_id', 'cause', 'status_code', 'started_at', 'resolved_at'];
+    protected $fillable = ['site_id', 'cause', 'status_code', 'response_excerpt', 'started_at', 'resolved_at'];
 
     protected function casts(): array
     {

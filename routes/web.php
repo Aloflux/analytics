@@ -14,6 +14,7 @@ use App\Http\Controllers\SiteVitalsController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SystemController;
 use App\Http\Controllers\SiteErrorController;
+use App\Http\Controllers\SiteServerKeyController;
 use App\Http\Controllers\SiteUptimeController;
 use App\Http\Controllers\SiteExportController;
 use Illuminate\Http\Request;
@@ -40,6 +41,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/sites/{site}/errors', [SiteErrorController::class, 'index'])->name('sites.errors');
         Route::get('/sites/{site}/errors/{error}', [SiteErrorController::class, 'show'])->name('sites.errors.show');
         Route::patch('/sites/{site}/errors/{error}', [SiteErrorController::class, 'update'])->name('sites.errors.update');
+        Route::post('/sites/{site}/server-key', [SiteServerKeyController::class, 'store'])->name('sites.server-key.store');
+        Route::delete('/sites/{site}/server-key', [SiteServerKeyController::class, 'destroy'])->name('sites.server-key.destroy');
         Route::get('/sites/{site}/uptime', [SiteUptimeController::class, 'show'])->name('sites.uptime');
         Route::post('/sites/{site}/uptime/check', [SiteUptimeController::class, 'check'])->middleware('throttle:6,1')->name('sites.uptime.check');
         Route::get('/sites/{site}/alerts', [SiteAlertController::class, 'index'])->name('sites.alerts');

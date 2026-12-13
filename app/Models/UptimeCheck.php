@@ -9,7 +9,7 @@ class UptimeCheck extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['site_id', 'is_up', 'status_code', 'response_ms', 'error', 'checked_at'];
+    protected $fillable = ['site_id', 'is_up', 'status_code', 'response_ms', 'error', 'url', 'response_excerpt', 'checked_at'];
 
     protected function casts(): array
     {

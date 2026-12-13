@@ -22,12 +22,13 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Requests each site's homepage (or custom URL), records the result, and
+ * Requests each site's homepage (or custom URL) plus any extra pages set
+ * in its settings, records the result, and
  * opens or closes downtime incidents, alerting the owner, editors and the
  * site's notification channels on each change.
  *
- * A site is "up" when it answers with a status below 400 within the
- * timeout. A failure is retried once before the site is marked down, so a
+ * A site is "up" when every monitored URL answers with a status below 400
+ * within the timeout. A failure is retried once before the site is marked down, so a
  * single dropped packet doesn't page anyone.
  */
 class UptimeMonitor
@@ -58,23 +59,31 @@ class UptimeMonitor
         $results = collect();
 
         foreach ($sites->chunk(self::CONCURRENCY) as $chunk) {
-            $outcomes = $this->probeMany($chunk);
+            // One request per monitored URL, keyed "siteId|index".
+            $targets = [];
+            foreach ($chunk as $site) {
+                foreach ($site->uptimeTargets() as $i => $url) {
+                    $targets[$site->id.'|'.$i] = $url;
+                }
+            }
 
-            $failed = $chunk->filter(fn (Site $site) => ! $outcomes[$site->id]['is_up']);
+            $outcomes = $this->probeMany($targets);
 
-            if ($failed->isNotEmpty()) {
+            $failed = array_filter($targets, fn ($url, $key) => ! $outcomes[$key]['is_up'], ARRAY_FILTER_USE_BOTH);
+
+            if ($failed !== []) {
                 $delay = (int) config('analytics.uptime.retry_delay_ms');
                 if ($delay > 0) {
                     usleep($delay * 1000);
                 }
 
-                foreach ($this->probeMany($failed) as $siteId => $outcome) {
-                    $outcomes[$siteId] = $outcome;
+                foreach ($this->probeMany($failed) as $key => $outcome) {
+                    $outcomes[$key] = $outcome;
                 }
             }
 
             foreach ($chunk as $site) {
-                $results->push($this->record($site, $outcomes[$site->id]));
+                $results->push($this->record($site, $this->combine($site, $targets, $outcomes)));
             }
         }
 
@@ -87,22 +96,49 @@ class UptimeMonitor
     }
 
     /**
-     * @param  Collection<int, Site>  $sites
-     * @return array<int, array{is_up: bool, status_code: ?int, response_ms: ?int, error: ?string}>
+     * One site's result across all its URLs: the first failure when any
+     * URL is down (naming the URL when the site has several), otherwise
+     * the main URL's result.
+     *
+     * @param  array<string, string>  $targets
+     * @param  array<string, array{is_up: bool, status_code: ?int, response_ms: ?int, error: ?string, response_excerpt: ?string}>  $outcomes
+     * @return array{is_up: bool, status_code: ?int, response_ms: ?int, error: ?string, response_excerpt: ?string, url: string}
      */
-    private function probeMany(Collection $sites): array
+    private function combine(Site $site, array $targets, array $outcomes): array
+    {
+        $keys = array_values(array_filter(array_keys($targets), fn ($key) => str_starts_with($key, $site->id.'|')));
+
+        foreach ($keys as $key) {
+            if (! $outcomes[$key]['is_up']) {
+                $outcome = $outcomes[$key];
+
+                if (count($keys) > 1) {
+                    $outcome['error'] = mb_substr(($outcome['error'] ?? 'Unreachable').' on '.$targets[$key], 0, 500);
+                }
+
+                return $outcome + ['url' => $targets[$key]];
+            }
+        }
+
+        return $outcomes[$keys[0]] + ['url' => $targets[$keys[0]]];
+    }
+
+    /**
+     * @param  array<string, string>  $targets  URLs keyed by an id of the caller's choosing
+     * @return array<string, array{is_up: bool, status_code: ?int, response_ms: ?int, error: ?string, response_excerpt: ?string}>
+     */
+    private function probeMany(array $targets): array
     {
         $outcomes = [];
         $requests = [];
 
-        foreach ($sites as $site) {
-            $url = $site->uptimeTarget();
+        foreach ($targets as $key => $url) {
             $blocked = $this->blockedReason($url);
 
             if ($blocked !== null) {
-                $outcomes[$site->id] = ['is_up' => false, 'status_code' => null, 'response_ms' => null, 'error' => $blocked];
+                $outcomes[$key] = ['is_up' => false, 'status_code' => null, 'response_ms' => null, 'error' => $blocked, 'response_excerpt' => null];
             } else {
-                $requests[$site->id] = $url;
+                $requests[$key] = $url;
             }
         }
 
@@ -112,9 +148,9 @@ class UptimeMonitor
 
         $started = [];
         $responses = Http::pool(function (Pool $pool) use ($requests, &$started) {
-            foreach ($requests as $siteId => $url) {
-                $started[$siteId] = hrtime(true);
-                $pool->as((string) $siteId)
+            foreach ($requests as $key => $url) {
+                $started[$key] = hrtime(true);
+                $pool->as((string) $key)
                     ->withHeaders(['User-Agent' => 'AnalyticsUptimeMonitor/1.0 (+uptime check)'])
                     ->timeout((int) config('analytics.uptime.timeout_seconds'))
                     ->connectTimeout(min(5, (int) config('analytics.uptime.timeout_seconds')))
@@ -131,23 +167,25 @@ class UptimeMonitor
             }
         });
 
-        foreach ($requests as $siteId => $url) {
-            $response = $responses[(string) $siteId] ?? null;
-            $elapsed = (int) round((hrtime(true) - $started[$siteId]) / 1e6);
+        foreach ($requests as $key => $url) {
+            $response = $responses[(string) $key] ?? null;
+            $elapsed = (int) round((hrtime(true) - $started[$key]) / 1e6);
 
             if ($response instanceof Response) {
-                $outcomes[$siteId] = [
+                $outcomes[$key] = [
                     'is_up' => $response->status() < 400,
                     'status_code' => $response->status(),
                     'response_ms' => $this->responseTime($response) ?? $elapsed,
                     'error' => $response->status() >= 400 ? 'HTTP '.$response->status().' '.$response->reason() : null,
+                    'response_excerpt' => $response->status() >= 400 ? $this->excerpt($response) : null,
                 ];
             } else {
-                $outcomes[$siteId] = [
+                $outcomes[$key] = [
                     'is_up' => false,
                     'status_code' => null,
                     'response_ms' => null,
                     'error' => $this->describe($response),
+                    'response_excerpt' => null,
                 ];
             }
         }
@@ -156,7 +194,7 @@ class UptimeMonitor
     }
 
     /**
-     * @param  array{is_up: bool, status_code: ?int, response_ms: ?int, error: ?string}  $outcome
+     * @param  array{is_up: bool, status_code: ?int, response_ms: ?int, error: ?string, response_excerpt: ?string, url: string}  $outcome
      */
     private function record(Site $site, array $outcome): UptimeCheck
     {
@@ -172,6 +210,7 @@ class UptimeMonitor
                 $incident = $site->uptimeIncidents()->create([
                     'cause' => mb_substr($outcome['error'] ?? 'Unreachable', 0, 500),
                     'status_code' => $outcome['status_code'],
+                    'response_excerpt' => $outcome['response_excerpt'],
                     'started_at' => $now,
                 ]);
             }
@@ -210,7 +249,7 @@ class UptimeMonitor
         app(ChannelNotifier::class)->send($site, $down ? 'uptime.down' : 'uptime.up', [
             'title' => $down ? "{$site->domain} is down" : "{$site->domain} is back up",
             'text' => $down
-                ? "Couldn’t reach {$site->uptimeTarget()}: {$incident->cause}"
+                ? "Couldn’t reach {$site->domain}: {$incident->cause}"
                 : "{$site->uptimeTarget()} is responding again after ".CarbonInterval::seconds($incident->durationSeconds())->cascade()->forHumans(['short' => true, 'parts' => 2]).' of downtime.',
             'url' => route('sites.uptime', $site),
             'tone' => $down ? 'danger' : 'success',
@@ -218,6 +257,7 @@ class UptimeMonitor
             'data' => [
                 'incident_id' => $incident->id,
                 'cause' => $incident->cause,
+                'response_excerpt' => $incident->response_excerpt,
                 'started_at' => $incident->started_at?->toIso8601String(),
                 'resolved_at' => $incident->resolved_at?->toIso8601String(),
             ],
@@ -267,6 +307,32 @@ class UptimeMonitor
         $records = @dns_get_record($host, DNS_A | DNS_AAAA) ?: [];
 
         return array_values(array_filter(array_map(fn ($r) => $r['ip'] ?? $r['ipv6'] ?? null, $records)));
+    }
+
+    /**
+     * What the failing page said, as readable text: the first ~1,000
+     * characters, with an HTML page's <title> first and its scripts, styles
+     * and tags removed. Often a generic "Server Error", but APIs and apps
+     * with debug output on name the actual error.
+     */
+    private function excerpt(Response $response): ?string
+    {
+        $body = substr($response->body(), 0, 200_000);
+
+        if (trim($body) === '') {
+            return null;
+        }
+
+        if (str_contains(strtolower((string) $response->header('Content-Type')), 'html') || preg_match('/^\s*<(!doctype|html)/i', $body)) {
+            $title = preg_match('#<title[^>]*>(.*?)</title>#is', $body, $m) ? trim(html_entity_decode(strip_tags($m[1]))) : '';
+            $text = preg_replace('#<(script|style|head|svg|noscript)\b[^>]*>.*?</\1>#is', ' ', $body);
+            $text = trim(html_entity_decode(strip_tags(str_replace('<', ' <', (string) $text)), ENT_QUOTES | ENT_HTML5));
+            $body = ($title !== '' && ! str_starts_with($text, $title) ? $title.' — ' : '').$text;
+        }
+
+        $body = trim((string) preg_replace('/\s+/u', ' ', mb_convert_encoding($body, 'UTF-8', 'UTF-8')));
+
+        return $body === '' ? null : mb_substr($body, 0, 1000);
     }
 
     private function responseTime(Response $response): ?int

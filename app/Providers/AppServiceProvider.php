@@ -54,5 +54,16 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(60)->by($device),
             ];
         });
+
+        // Backend error reports: one site's server sends from few IPs, so
+        // limit per key instead of per IP (and per IP for bad keys).
+        RateLimiter::for('server-errors', function ($request) {
+            $key = (string) ($request->bearerToken() ?? $request->header('X-Analytics-Key'));
+
+            return [
+                Limit::perMinute(600)->by('key|'.hash('sha256', $key)),
+                Limit::perMinute(1200)->by('ip|'.$request->ip()),
+            ];
+        });
     }
 }

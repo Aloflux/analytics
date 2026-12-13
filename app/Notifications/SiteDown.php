@@ -24,12 +24,18 @@ class SiteDown extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->error()
             ->subject("🔴 {$this->site->domain} is down")
             ->greeting("{$this->site->name} is down")
-            ->line("We couldn’t reach {$this->site->uptimeTarget()}.")
-            ->line("Reason: {$this->incident->cause}")
+            ->line("We couldn’t reach {$this->site->domain}.")
+            ->line("Reason: {$this->incident->cause}");
+
+        if ($this->incident->response_excerpt) {
+            $mail->line('The page said: “'.mb_strimwidth($this->incident->response_excerpt, 0, 300, '…').'”');
+        }
+
+        return $mail
             ->line('Detected at '.$this->incident->started_at->timezone($this->site->timezone)->format('M j, Y H:i T').'.')
             ->action('View uptime', route('sites.uptime', $this->site))
             ->line('We’ll email you again when it recovers.');

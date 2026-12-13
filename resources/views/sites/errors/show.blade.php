@@ -25,11 +25,17 @@
                 </a>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     <h1 class="text-xl font-semibold tracking-tight text-danger sm:text-2xl">{{ $error->type }}</h1>
+                    @if ($error->isServer())
+                        <span class="chip" title="Reported by the site's backend"><i class="bx bx-server text-sm text-ink-3"></i>Server</span>
+                    @endif
                     <span class="inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-medium capitalize {{ $statusStyles[$error->status] }}">{{ $error->status }}</span>
                 </div>
                 <p class="mt-1 break-words text-[15px] text-ink">{{ $error->message }}</p>
+                @if ($error->type === 'HttpError' && ! $error->isServer() && ! $site->server_key)
+                    <p class="mt-2 text-sm text-ink-3"><i class="bx bx-info-circle align-[-2px]"></i> The browser only sees the status code. To see the exception behind it, <a href="{{ route('sites.edit', $site) }}#server-errors" class="font-medium text-accent hover:underline">report server errors</a> from the site’s backend.</p>
+                @endif
                 @if ($error->source)
-                    <p class="mt-1 break-all font-mono text-xs text-ink-3">{{ $error->source }}</p>
+                    <p class="mt-1 break-all font-mono text-xs text-ink-3">{{ $error->source }}{{ $error->isServer() && $latest?->line ? ':'.$latest->line : '' }}</p>
                 @endif
                 @if ($error->first_release || $error->last_release || $error->regressed_at)
                     <div class="mt-2.5 flex flex-wrap gap-2 text-xs">
@@ -101,7 +107,9 @@
 
                 @if ($latest)
                     <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-                        @foreach (['Page' => $latest->pathname, 'Browser' => $latest->browser, 'OS' => $latest->os, 'Device' => ucfirst((string) $latest->device_type), 'Release' => $latest->release] as $term => $value)
+                        @foreach ($error->isServer()
+                            ? ['Request' => trim($latest->request_method.' '.$latest->pathname), 'Host' => $latest->hostname, 'Environment' => $latest->environment, 'Browser' => $latest->browser, 'Release' => $latest->release]
+                            : ['Page' => $latest->pathname, 'Browser' => $latest->browser, 'OS' => $latest->os, 'Device' => ucfirst((string) $latest->device_type), 'Release' => $latest->release] as $term => $value)
                             <div class="min-w-0 rounded-lg bg-subtle/60 px-3 py-2">
                                 <dt class="eyebrow">{{ $term }}</dt>
                                 <dd class="mt-0.5 truncate text-ink" title="{{ $value }}">{{ $value ?: '—' }}</dd>
@@ -115,13 +123,20 @@
                 @if (count($topReleases) > 0)
                     <x-breakdown title="Releases" icon="bx-purchase-tag" :rows="$topReleases" column="Events" />
                 @endif
-                <x-breakdown title="Pages" icon="bx-file" :rows="$topPages" column="Events" />
-                <x-breakdown title="Browsers" icon="bx-window" :rows="$topBrowsers" column="Events" />
-                <x-breakdown title="Operating systems" icon="bx-chip" :rows="$topOs" column="Events" />
+                <x-breakdown :title="$error->isServer() ? 'Endpoints' : 'Pages'" icon="bx-file" :rows="$topPages" column="Events" />
+                @if ($error->isServer())
+                    @if (count($topEnvironments) > 0)
+                        <x-breakdown title="Environments" icon="bx-server" :rows="$topEnvironments" column="Events" />
+                    @endif
+                @else
+                    <x-breakdown title="Browsers" icon="bx-window" :rows="$topBrowsers" column="Events" />
+                    <x-breakdown title="Operating systems" icon="bx-chip" :rows="$topOs" column="Events" />
+                @endif
             </div>
         </div>
 
-        <x-card title="Breadcrumbs" icon="bx-git-commit" :description="$crumbs ? 'What happened before the error · '.$latestWithCrumbs->occurred_at->timezone($site->timezone)->format('M j, H:i') : null">
+@unless ($error->isServer())
+                <x-card title="Breadcrumbs" icon="bx-git-commit" :description="$crumbs ? 'What happened before the error · '.$latestWithCrumbs->occurred_at->timezone($site->timezone)->format('M j, H:i') : null">
             @if ($crumbs === [])
                 <p class="rounded-lg border border-dashed border-line px-4 py-6 text-center text-sm text-ink-3">
                     No breadcrumbs yet. They’re recorded by the current tracking snippet; events sent by older cached copies of it don’t include them.
@@ -152,6 +167,7 @@
                 </ol>
             @endif
         </x-card>
+        @endunless
 
         <section class="card overflow-hidden">
             <div class="px-5 py-4 sm:px-6">
@@ -162,10 +178,14 @@
                     <thead class="border-y border-line bg-subtle/60">
                         <tr class="text-2xs font-semibold uppercase tracking-[0.08em] text-ink-3">
                             <th class="px-5 py-2.5 sm:px-6">Time</th>
-                            <th class="px-5 py-2.5">Page</th>
-                            <th class="px-5 py-2.5">Browser</th>
-                            <th class="px-5 py-2.5">OS</th>
-                            <th class="px-5 py-2.5">Device</th>
+                            <th class="px-5 py-2.5">{{ $error->isServer() ? 'Request' : 'Page' }}</th>
+                            @if ($error->isServer())
+                                <th class="px-5 py-2.5">Environment</th>
+                            @else
+                                <th class="px-5 py-2.5">Browser</th>
+                                <th class="px-5 py-2.5">OS</th>
+                                <th class="px-5 py-2.5">Device</th>
+                            @endif
                             <th class="px-5 py-2.5">Release</th>
                             <th class="px-5 py-2.5 sm:px-6">Kind</th>
                         </tr>
@@ -174,12 +194,16 @@
                         @foreach ($recent as $event)
                             <tr class="text-ink-2">
                                 <td class="whitespace-nowrap px-5 py-2.5 tabular-nums text-ink-3 sm:px-6">{{ $event->occurred_at->timezone($site->timezone)->format('M j, H:i:s') }}</td>
-                                <td class="max-w-[16rem] truncate px-5 py-2.5 font-mono text-[0.8125rem] text-ink">{{ $event->pathname }}</td>
-                                <td class="whitespace-nowrap px-5 py-2.5">{{ $event->browser }}</td>
-                                <td class="whitespace-nowrap px-5 py-2.5">{{ $event->os }}</td>
-                                <td class="whitespace-nowrap px-5 py-2.5 capitalize">{{ $event->device_type }}</td>
+                                <td class="max-w-[16rem] truncate px-5 py-2.5 font-mono text-[0.8125rem] text-ink">{{ $error->isServer() ? trim($event->request_method.' '.$event->pathname) : $event->pathname }}</td>
+                                @if ($error->isServer())
+                                    <td class="whitespace-nowrap px-5 py-2.5">{{ $event->environment ?? '—' }}</td>
+                                @else
+                                    <td class="whitespace-nowrap px-5 py-2.5">{{ $event->browser }}</td>
+                                    <td class="whitespace-nowrap px-5 py-2.5">{{ $event->os }}</td>
+                                    <td class="whitespace-nowrap px-5 py-2.5 capitalize">{{ $event->device_type }}</td>
+                                @endif
                                 <td class="whitespace-nowrap px-5 py-2.5 font-mono text-[0.8125rem]">{{ $event->release ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-5 py-2.5 sm:px-6">{{ $event->handled ? 'Captured' : 'Uncaught' }}</td>
+                                <td class="whitespace-nowrap px-5 py-2.5 sm:px-6">{{ $error->isServer() ? 'Server' : ($event->handled ? 'Captured' : 'Uncaught') }}</td>
                             </tr>
                         @endforeach
                     </tbody>

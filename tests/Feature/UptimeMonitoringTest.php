@@ -147,4 +147,80 @@ class UptimeMonitoringTest extends TestCase
         $this->assertTrue($site->uptime_enabled);
         $this->assertFalse($site->uptime_alerts_enabled);
     }
+
+    public function test_a_500_on_an_extra_page_marks_the_site_down(): void
+    {
+        Http::fake([
+            'https://example.com/checkout' => Http::response('boom', 500),
+            'https://example.com' => Http::response('ok', 200),
+        ]);
+        $site = Site::factory()->create(['domain' => 'example.com', 'uptime_paths' => ['https://example.com/checkout']]);
+
+        app(UptimeMonitor::class)->check($site);
+
+        $site->refresh();
+        $this->assertSame('down', $site->uptime_status);
+        $incident = UptimeIncident::sole();
+        $this->assertSame(500, $incident->status_code);
+        $this->assertStringContainsString('HTTP 500', $incident->cause);
+        $this->assertStringContainsString('https://example.com/checkout', $incident->cause);
+        $this->assertDatabaseHas('uptime_checks', ['site_id' => $site->id, 'is_up' => false, 'url' => 'https://example.com/checkout']);
+        Notification::assertSentTo($site->user, SiteDown::class);
+    }
+
+    public function test_site_is_up_when_every_page_is_up(): void
+    {
+        Http::fake(['https://example.com*' => Http::response('ok', 200)]);
+        $site = Site::factory()->create(['domain' => 'example.com', 'uptime_paths' => ['https://example.com/checkout', 'https://example.com/api/health']]);
+
+        app(UptimeMonitor::class)->check($site);
+
+        $this->assertSame('up', $site->fresh()->uptime_status);
+        Http::assertSentCount(3);
+    }
+
+    public function test_extra_pages_are_saved_from_paths_and_must_be_on_the_domain(): void
+    {
+        $site = Site::factory()->create(['domain' => 'example.com']);
+        $base = ['name' => 'Example', 'timezone' => 'UTC', 'monitoring' => 1, 'uptime_enabled' => '1'];
+
+        $this->actingAs($site->user)->put(route('sites.update', $site), $base + ['uptime_paths' => "/checkout\nhttps://evil.test/x"])
+            ->assertSessionHasErrors('uptime_paths');
+
+        $this->actingAs($site->user)->put(route('sites.update', $site), $base + ['uptime_paths' => "/checkout\n\nhttps://api.example.com/health\n/checkout"])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(['https://example.com/checkout', 'https://api.example.com/health'], $site->fresh()->uptime_paths);
+
+        $this->actingAs($site->user)->put(route('sites.update', $site), $base + ['uptime_paths' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($site->fresh()->uptime_paths);
+    }
+
+    public function test_failing_page_text_is_kept_on_the_incident(): void
+    {
+        Http::fake(['https://example.com' => Http::response(
+            '<!DOCTYPE html><html><head><title>Server Error</title><style>body{}</style></head><body><script>x()</script><h1>500</h1><p>SQLSTATE[HY000] [2002] Connection refused</p></body></html>',
+            500,
+            ['Content-Type' => 'text/html; charset=UTF-8'],
+        )]);
+        $site = Site::factory()->create(['domain' => 'example.com']);
+
+        app(UptimeMonitor::class)->check($site);
+
+        $incident = UptimeIncident::sole();
+        $this->assertSame('Server Error — 500 SQLSTATE[HY000] [2002] Connection refused', $incident->response_excerpt);
+        $this->assertDatabaseHas('uptime_checks', ['site_id' => $site->id, 'response_excerpt' => $incident->response_excerpt]);
+
+        $this->actingAs($site->user)->get(route('sites.uptime', $site))->assertOk()->assertSee('Connection refused');
+    }
+
+    public function test_json_error_bodies_are_kept_as_is(): void
+    {
+        Http::fake(['https://example.com' => Http::response(['message' => 'Database is down'], 503)]);
+        $site = Site::factory()->create(['domain' => 'example.com']);
+
+        app(UptimeMonitor::class)->check($site);
+
+        $this->assertSame('{"message":"Database is down"}', UptimeIncident::sole()->response_excerpt);
+    }
 }

@@ -5,9 +5,9 @@ Every site is checked automatically from the moment it is added. You don't need 
 ## How checks work
 
 1. Every minute the scheduler runs `php artisan monitor:uptime`, which picks the sites whose last check is older than `ANALYTICS_UPTIME_INTERVAL` (default **5 minutes**).
-2. Each site's URL is requested with `GET`, 20 sites at a time in parallel. By default that's `https://<domain>`; you can set a custom path such as `/health`.
-3. The site is **up** if it answers with a status below 400 within `ANALYTICS_UPTIME_TIMEOUT` seconds (default 10). Up to 5 redirects are followed.
-4. A failed check is **retried once** after `ANALYTICS_UPTIME_RETRY_DELAY_MS` (1.5 s) before the site is marked down, so a single dropped connection doesn't trigger an alert.
+2. Each site's URL is requested with `GET`, 20 sites at a time in parallel. By default that's `https://<domain>`; you can set a custom path such as `/health`. Under **Settings → Monitoring → Also check these pages** you can add up to 10 more paths or URLs on the site's domain (for example `/checkout` or `/api/health`), which are requested in the same run.
+3. The site is **up** if every URL answers with a status below 400 within `ANALYTICS_UPTIME_TIMEOUT` seconds (default 10). Up to 5 redirects are followed.
+4. A failed check is **retried once** after `ANALYTICS_UPTIME_RETRY_DELAY_MS` (1.5 s) before the site is marked down, so a single dropped connection doesn't trigger an alert. When a failed check got a response, the first 1,000 characters of what the page said are kept too (an HTML page's title and text, or a JSON body as-is). They appear under **What the page said** on the incident and in the downtime email. A production 500 page usually just says “Server Error”; for the actual exception, set up [server errors](error-tracking.md#server-errors). When a site has several URLs, the stored reason names the one that failed, e.g. `HTTP 500 Internal Server Error on https://example.com/checkout`.
 5. Every result is stored with its status code, response time and, on failure, a readable reason: `HTTP 503 Service Unavailable`, `Timed out`, `DNS lookup failed`, `TLS/SSL error`, `Connection refused`.
 
 Run a check by hand:

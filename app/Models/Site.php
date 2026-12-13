@@ -24,8 +24,10 @@ class Site extends Model
 
     protected $fillable = [
         'name', 'domain', 'subdomain_mode', 'included_subdomains', 'timezone',
-        'error_tracking_enabled', 'uptime_enabled', 'uptime_url', 'uptime_alerts_enabled',
+        'error_tracking_enabled', 'uptime_enabled', 'uptime_url', 'uptime_paths', 'uptime_alerts_enabled',
     ];
+
+    protected $hidden = ['server_key'];
 
     protected $attributes = [
         'subdomain_mode' => self::SUBDOMAINS_NONE,
@@ -36,6 +38,8 @@ class Site extends Model
 
     protected $casts = [
         'included_subdomains' => 'array',
+        'uptime_paths' => 'array',
+        'server_key' => 'encrypted',
         'error_tracking_enabled' => 'boolean',
         'uptime_enabled' => 'boolean',
         'uptime_alerts_enabled' => 'boolean',
@@ -206,6 +210,44 @@ class Site extends Model
     public function uptimeTarget(): string
     {
         return $this->uptime_url ?: 'https://'.$this->domain;
+    }
+
+    /**
+     * A new key for POST /api/collect/server-error, replacing any old one.
+     * The site id is part of the key so it can be looked up without
+     * decrypting every site's key.
+     */
+    public function regenerateServerKey(): string
+    {
+        $key = 'srv_'.$this->id.'_'.\Illuminate\Support\Str::random(40);
+        $this->forceFill(['server_key' => $key])->saveQuietly();
+
+        return $key;
+    }
+
+    /** The site a server key belongs to, or null when the key is unknown. */
+    public static function findByServerKey(?string $key): ?self
+    {
+        if (! is_string($key) || ! preg_match('/^srv_(\d+)_[A-Za-z0-9]{40}$/', $key, $m)) {
+            return null;
+        }
+
+        $site = static::find((int) $m[1]);
+
+        return $site && is_string($site->server_key) && hash_equals($site->server_key, $key) ? $site : null;
+    }
+
+    /**
+     * Every URL the uptime monitor requests: the main target first, then
+     * the extra pages from settings. The site counts as down when any of
+     * them fails, so an error on /checkout is caught even while the
+     * homepage is fine.
+     *
+     * @return list<string>
+     */
+    public function uptimeTargets(): array
+    {
+        return array_values(array_unique([$this->uptimeTarget(), ...($this->uptime_paths ?? [])]));
     }
 
     public function webVitals(): HasMany

@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * An "issue": every occurrence of the same JavaScript error on a site,
- * grouped by fingerprint (error type + normalised message + script file).
+ * An "issue": every occurrence of the same error on a site, grouped by
+ * fingerprint (error type + normalised message + script or source file).
+ * The origin says where it was caught: in the visitor's browser by
+ * tracker.js, or on the site's server by its own exception handler.
  */
 class ErrorGroup extends Model
 {
@@ -18,8 +20,11 @@ class ErrorGroup extends Model
 
     public const STATUSES = [self::UNRESOLVED, self::RESOLVED, self::IGNORED];
 
+    public const BROWSER = 'browser';
+    public const SERVER = 'server';
+
     protected $fillable = [
-        'site_id', 'fingerprint', 'type', 'message', 'source', 'status',
+        'site_id', 'origin', 'fingerprint', 'type', 'message', 'source', 'status',
         'occurrences', 'first_seen_at', 'last_seen_at', 'resolved_at',
         'first_release', 'last_release', 'regressed_release', 'regressed_at',
     ];
@@ -40,7 +45,7 @@ class ErrorGroup extends Model
      * replaced so "Cannot read 'x' of item 42" and "... item 43" match,
      * and cache-busting query strings are dropped from the script URL.
      */
-    public static function fingerprint(string $type, string $message, ?string $source): string
+    public static function fingerprint(string $type, string $message, ?string $source, string $origin = self::BROWSER): string
     {
         $message = preg_replace([
             '/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i',
@@ -51,7 +56,15 @@ class ErrorGroup extends Model
 
         $source = $source ? preg_split('/[?#]/', $source, 2)[0] : '';
 
-        return sha1(implode('|', [$type, trim($message), $source]));
+        $parts = [$type, trim($message), $source];
+
+        // Browser fingerprints are unchanged from before origins existed.
+        return sha1(implode('|', $origin === self::SERVER ? [self::SERVER, ...$parts] : $parts));
+    }
+
+    public function isServer(): bool
+    {
+        return $this->origin === self::SERVER;
     }
 
     public function site(): BelongsTo

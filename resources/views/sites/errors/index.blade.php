@@ -151,6 +151,9 @@
                                 <div class="min-w-0">
                                     <p class="flex items-center gap-2 text-sm">
                                         <span class="font-semibold text-danger">{{ $group->type }}</span>
+                                        @if ($group->isServer())
+                                            <span class="chip !py-0 text-2xs" title="Reported by the site's backend"><i class="bx bx-server text-xs"></i>Server</span>
+                                        @endif
                                         @if ($group->status !== 'unresolved')
                                             <span class="chip !py-0 text-2xs capitalize">{{ $group->status }}</span>
                                         @elseif ($group->regressed_at && $group->regressed_at->gt(now()->subDays(7)))
@@ -185,6 +188,7 @@
                 <pre class="code-block"><code>try { checkout() } catch (err) { analytics.captureError(err) }</code></pre>
                 <p>Each error comes with breadcrumbs: the last clicks, page changes, network requests and console messages before it. Query strings are removed from URLs and text typed into form fields is never recorded.</p>
                 <p>Add <code class="inline-code">data-release="1.4.2"</code> (or a commit SHA) to the script tag to see which release introduced each issue and crash-free sessions per release.</p>
+                <p>Server errors (HTTP 5xx) from the page's own requests, or a page that loads with a 5xx, are reported as <code class="inline-code">HttpError</code>. Add <code class="inline-code">data-http-errors="false"</code> to skip them. Include the script on your 500 error page so full-page failures are caught too.</p>
                 <p>To opt a page out, add <code class="inline-code">data-errors="false"</code> to the script tag. Errors from scripts on other domains only show as “Script error.” unless those scripts are served with <code class="inline-code">crossorigin</code> and CORS headers.</p>
             </div>
         </details>

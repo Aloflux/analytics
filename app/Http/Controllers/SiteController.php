@@ -174,6 +174,7 @@ class SiteController extends Controller
 
         $request->validate([
             'uptime_url' => ['nullable', 'string', 'max:2048', 'url:http,https'],
+            'uptime_paths' => ['nullable', 'string', 'max:10000'],
         ]);
 
         $url = trim((string) $request->input('uptime_url')) ?: null;
@@ -193,7 +194,52 @@ class SiteController extends Controller
             'uptime_enabled' => $request->boolean('uptime_enabled'),
             'uptime_alerts_enabled' => $request->boolean('uptime_alerts_enabled'),
             'uptime_url' => $url,
+            'uptime_paths' => $this->uptimePaths((string) $request->input('uptime_paths'), $site, $url),
         ];
+    }
+
+    /**
+     * Extra pages to monitor, one per line: a path ("/checkout") is put on
+     * the main uptime URL's origin, a full URL must be on this site's
+     * domain. At most 10.
+     *
+     * @return list<string>|null
+     */
+    private function uptimePaths(string $input, Site $site, ?string $mainUrl): ?array
+    {
+        $main = parse_url($mainUrl ?? 'https://'.$site->domain);
+        $origin = ($main['scheme'] ?? 'https').'://'.($main['host'] ?? $site->domain).(isset($main['port']) ? ':'.$main['port'] : '');
+        $urls = [];
+
+        foreach (preg_split('/[\r\n,]+/', $input) as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+
+            $url = str_starts_with($line, '/') ? $origin.$line : $line;
+            $host = Site::normalizeDomain((string) parse_url($url, PHP_URL_HOST));
+
+            if (filter_var($url, FILTER_VALIDATE_URL) === false
+                || ! in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)
+                || mb_strlen($url) > 2048) {
+                throw ValidationException::withMessages(['uptime_paths' => "\"{$line}\" isn’t a valid path or URL."]);
+            }
+
+            if ($host !== $site->domain && ! str_ends_with($host, '.'.$site->domain)) {
+                throw ValidationException::withMessages(['uptime_paths' => "\"{$line}\" must be on {$site->domain} or one of its subdomains."]);
+            }
+
+            $urls[] = $url;
+        }
+
+        $urls = array_values(array_unique($urls));
+
+        if (count($urls) > 10) {
+            throw ValidationException::withMessages(['uptime_paths' => 'Monitor at most 10 extra pages.']);
+        }
+
+        return $urls === [] ? null : $urls;
     }
 
     /**

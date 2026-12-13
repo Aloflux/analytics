@@ -174,6 +174,7 @@
       if (isOwnRequest(url)) return promise;
       promise.then(function (response) {
         addBreadcrumb('fetch', method + ' ' + scrubUrl(url) + ' → ' + response.status, response.status >= 400 ? 'error' : 'info', { ms: Date.now() - started });
+        reportHttpError(method, response.url || url, response.status);
       }, function () {
         addBreadcrumb('fetch', method + ' ' + scrubUrl(url) + ' → failed', 'error', { ms: Date.now() - started });
       });
@@ -196,6 +197,7 @@
         xhr.addEventListener('loadend', function () {
           var status = xhr.status || 0;
           addBreadcrumb('xhr', info.method + ' ' + scrubUrl(info.url) + ' → ' + (status || 'failed'), status === 0 || status >= 400 ? 'error' : 'info', { ms: Date.now() - started });
+          reportHttpError(info.method, xhr.responseURL || info.url, status);
         });
       }
       return xhrSend.apply(this, arguments);
@@ -297,6 +299,50 @@
   function captureError(err) {
     reportError(errorInfo(err, true));
   }
+
+  // Server errors: a 5xx answer to a fetch/XHR call on this site (or its
+  // subdomains) is reported as an HttpError issue even when the page's
+  // code handles it, and so is a page that itself loaded with a 5xx.
+  // 4xx answers stay breadcrumbs only (401/404 are often expected).
+  // Opt out with data-http-errors="false" on the script tag.
+  var httpErrorsEnabled = script.getAttribute('data-http-errors') !== 'false';
+  var siteDomain = String(domain).toLowerCase().replace(/^www\./, '');
+
+  function isSiteHost(hostname) {
+    hostname = String(hostname).toLowerCase();
+    return hostname === location.hostname.toLowerCase()
+      || hostname === siteDomain
+      || hostname.slice(-(siteDomain.length + 1)) === '.' + siteDomain;
+  }
+
+  // "/api/orders/123" and "/api/orders/456" are one issue, not two.
+  function normalizePath(pathname) {
+    return pathname.split('/').map(function (part) {
+      return /^\d+$/.test(part) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(part) || /^[0-9a-f]{24,}$/i.test(part)
+        ? ':id'
+        : part;
+    }).join('/');
+  }
+
+  function reportHttpError(method, url, status, isPage) {
+    if (!httpErrorsEnabled || !(status >= 500)) return;
+    var parsed;
+    try { parsed = new URL(String(url), location.href); } catch (e) { return; }
+    if (!isSiteHost(parsed.hostname)) return;
+    var where = (parsed.hostname === location.hostname ? '' : parsed.hostname) + normalizePath(parsed.pathname);
+    reportError({
+      type: 'HttpError',
+      message: (isPage ? 'Page ' : '') + String(method || 'GET').toUpperCase() + ' ' + where + ' returned HTTP ' + status,
+      handled: !isPage,
+    });
+  }
+
+  try {
+    var navigation = window.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (navigation && navigation.responseStatus >= 500) {
+      reportHttpError('GET', location.href, navigation.responseStatus, true);
+    }
+  } catch (e) {}
 
   var queued = (window.analytics && window.analytics.q) || [];
   window.analytics = { track: track, captureError: captureError };

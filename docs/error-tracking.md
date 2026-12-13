@@ -9,6 +9,7 @@ The tracking snippet doubles as a lightweight, Sentry-style error tracker for th
 | Uncaught exceptions (`window.onerror`) | Yes, with type, message, file, line, column and stack trace |
 | Unhandled promise rejections | Yes. Non-`Error` reasons are reported as `UnhandledRejection` |
 | Errors you catch yourself | Call `analytics.captureError(err)` |
+| Server errors (HTTP 5xx) | Yes. A `fetch` or XHR call to the site (or its subdomains) that gets a 5xx is reported as `HttpError`, e.g. `POST /api/orders/:id returned HTTP 500`, even when your code handles the response. So is a page that itself loaded with a 5xx, provided the error page includes the snippet. Numeric and ID-like path segments become `:id` so one broken endpoint is one issue. 4xx responses only appear as breadcrumbs. Opt out with `data-http-errors="false"`. |
 
 ```js
 try {
@@ -22,6 +23,26 @@ try {
 To keep the volume sensible, the snippet sends at most **10 distinct errors per page load** and never sends the same error twice in one page load. To turn reporting off on a page, use `data-errors="false"`. To turn it off for a whole site, use **Settings → Monitoring → Error tracking**.
 
 > Errors thrown by scripts on another domain (CDNs, third-party widgets) arrive as `Script error.` with no details. Browsers hide them unless the script is loaded with `crossorigin="anonymous"` and served with CORS headers.
+
+## Server errors
+
+The browser only ever sees “HTTP 500”: the real exception happens on the site's server. To see it (exception class, message, file, line, stack trace, request and environment), have the site's backend report its exceptions:
+
+1. Open **Settings → Server errors** and press **Create server key**. The key is stored encrypted and can be rotated or revoked there.
+2. Put it in the app's `.env` as `ANALYTICS_SERVER_KEY`. Never put it in front-end code.
+3. Send exceptions to `POST /api/collect/server-error` with `Authorization: Bearer <key>`. For Laravel, the settings page has a copy-paste `bootstrap/app.php` snippet that hooks into `$exceptions->report()`. Laravel keeps logging as usual, and 404s and validation errors aren't sent because Laravel doesn't report them.
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `type` | no (default `Exception`) | Exception class. Grouped with `message` and `file` |
+| `message` | no | Numbers, ids and quoted values are ignored when grouping |
+| `file`, `line` | no | Shown as `file:line` on the issue |
+| `stack` | no | Up to 16,000 characters are kept |
+| `url`, `method` | no | Only the path is stored; the query string is dropped |
+| `ip`, `user_agent` | no | The visitor's. Used to count affected users (daily salted hash) and the browser |
+| `release`, `environment` | no | |
+
+The response is `202` with the issue id, `401` for an unknown key, or `204` when error tracking is off for the site. Reports are limited to 600 a minute per key, and they count towards the site's error limit. Server issues carry a **Server** badge, show **Endpoints** and **Environments** instead of browsers, and trigger the same `issue.new` / `issue.regressed` channel messages.
 
 ## Issues (grouping)
 

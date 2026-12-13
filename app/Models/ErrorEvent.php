@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One occurrence of a JavaScript error on a tracked page.
+ * One occurrence of an issue: a JavaScript error on a tracked page, or a
+ * server-side exception reported by the site's backend.
  */
 class ErrorEvent extends Model
 {
@@ -15,7 +16,7 @@ class ErrorEvent extends Model
     protected $fillable = [
         'error_group_id', 'site_id', 'hostname', 'pathname', 'stack', 'line', 'column',
         'handled', 'browser', 'os', 'device_type', 'visitor_hash', 'session_id', 'occurred_at',
-        'release', 'breadcrumbs',
+        'release', 'breadcrumbs', 'request_method', 'environment',
     ];
 
     protected function casts(): array

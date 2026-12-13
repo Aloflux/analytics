@@ -14,7 +14,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * JavaScript errors captured by tracker.js, grouped into issues.
+ * Errors grouped into issues: JavaScript errors captured by tracker.js and
+ * server-side exceptions reported by the site's backend.
  */
 class SiteErrorController extends Controller
 {
@@ -118,6 +119,7 @@ class SiteErrorController extends Controller
             'topPages' => $breakdown('pathname'),
             'topBrowsers' => $breakdown('browser'),
             'topOs' => $breakdown('os'),
+            'topEnvironments' => $error->isServer() ? array_values(array_filter($breakdown('environment'), fn ($row) => $row->value !== null)) : [],
             'topReleases' => $events()->whereNotNull('release')
                 ->select('release as value', DB::raw('count(*) as visitors'))
                 ->groupBy('release')

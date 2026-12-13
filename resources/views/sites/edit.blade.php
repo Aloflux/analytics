@@ -67,6 +67,12 @@
                                 <p class="field-help">Defaults to the homepage. Use a health-check path like /status if you have one. Must be on {{ $site->domain }}.</p>
                                 <x-input-error :messages="$errors->get('uptime_url')" class="mt-2" />
                             </div>
+                            <div>
+                                <x-input-label for="uptime_paths" value="Also check these pages" />
+                                <textarea id="uptime_paths" name="uptime_paths" rows="3" class="input mt-1.5 font-mono text-sm" placeholder="/checkout&#10;/api/health">{{ old('uptime_paths', implode("\n", $site->uptime_paths ?? [])) }}</textarea>
+                                <p class="field-help">One path or URL per line, up to 10. The site is marked down when any of them returns an error (4xx/5xx) or can’t be reached.</p>
+                                <x-input-error :messages="$errors->get('uptime_paths')" class="mt-2" />
+                            </div>
                             <x-toggle name="uptime_alerts_enabled" :checked="(bool) old('uptime_alerts_enabled', $site->uptime_alerts_enabled)" label="Email on downtime" description="Sent to the owner and editors when the site goes down and when it recovers. Slack, Discord and webhooks are set up on the Alerts page." />
                         </div>
                     </div>
@@ -76,6 +82,8 @@
                     <x-primary-button>Save changes</x-primary-button>
                 </div>
             </form>
+
+            @include('sites.partials.server-errors')
 
             <x-form-section title="Goals" description="Conversions shown on the dashboard: a custom event, or reaching a page.">
                 @if ($goals->isNotEmpty())

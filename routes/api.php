@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\CollectController;
+use App\Http\Controllers\Api\ServerErrorController;
 use Illuminate\Support\Facades\Route;
 
 // Public, unauthenticated, CORS-open ingestion endpoints hit by the
@@ -14,3 +15,7 @@ Route::middleware('throttle:analytics-ingest')->group(function () {
     Route::post('/collect/error', [CollectController::class, 'error']);
     Route::post('/collect/vitals', [CollectController::class, 'vitals']);
 });
+
+// Server-side exceptions from a monitored site's backend. Authenticated
+// with the site's server key (Bearer token), limited per key.
+Route::post('/collect/server-error', [ServerErrorController::class, 'store'])->middleware('throttle:server-errors');

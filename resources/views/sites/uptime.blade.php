@@ -168,7 +168,13 @@
                                 <i class="bx {{ $incident->resolved_at ? 'bx-check' : 'bx-error' }} text-lg"></i>
                             </span>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-ink">{{ $incident->cause }}</p>
+                                <p class="truncate text-sm font-medium text-ink" title="{{ $incident->cause }}">{{ $incident->cause }}</p>
+                                @if ($incident->response_excerpt)
+                                    <details class="mt-1">
+                                        <summary class="cursor-pointer select-none text-xs text-ink-3 hover:text-ink">What the page said</summary>
+                                        <pre class="code-block mt-1.5 max-h-48 whitespace-pre-wrap break-words text-[12px] leading-5">{{ $incident->response_excerpt }}</pre>
+                                    </details>
+                                @endif
                                 <p class="text-xs text-ink-3">
                                     {{ $incident->started_at->timezone($site->timezone)->format('M j, Y H:i') }}
                                     @if ($incident->resolved_at)
