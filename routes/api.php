@@ -16,6 +16,6 @@ Route::middleware('throttle:analytics-ingest')->group(function () {
     Route::post('/collect/vitals', [CollectController::class, 'vitals']);
 });
 
-// Server-side exceptions from a monitored site's backend. Authenticated
-// with the site's server key (Bearer token), limited per key.
+// Server-side exceptions from a monitored site's backend. Routed by domain
+// like the tracker, or by server key for sites that require one.
 Route::post('/collect/server-error', [ServerErrorController::class, 'store'])->middleware('throttle:server-errors');

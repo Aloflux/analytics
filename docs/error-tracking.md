@@ -26,14 +26,15 @@ To keep the volume sensible, the snippet sends at most **10 distinct errors per 
 
 ## Server errors
 
-The browser only ever sees “HTTP 500”: the real exception happens on the site's server. To see it (exception class, message, file, line, stack trace, request and environment), have the site's backend report its exceptions:
+The browser only ever sees “HTTP 500”: the real exception happens on the site's server. To see it (exception class, message, file, line, stack trace, request and environment), have the site's backend send its exceptions to `POST /api/collect/server-error` with the site's `domain`. Nothing needs to be set up in the dashboard: like the tracking snippet, a report is filed under the site that tracks that domain (and parent sites that roll up its subdomains).
 
-1. Open **Settings → Server errors** and press **Create server key**. The key is stored encrypted and can be rotated or revoked there.
-2. Put it in the app's `.env` as `ANALYTICS_SERVER_KEY`. Never put it in front-end code.
-3. Send exceptions to `POST /api/collect/server-error` with `Authorization: Bearer <key>`. For Laravel, the settings page has a copy-paste `bootstrap/app.php` snippet that hooks into `$exceptions->report()`. Laravel keeps logging as usual, and 404s and validation errors aren't sent because Laravel doesn't report them.
+For Laravel, **Settings → Server errors** has a copy-paste `bootstrap/app.php` snippet that hooks into `$exceptions->report()`. Laravel keeps logging as usual, and 404s and validation errors aren't sent because Laravel doesn't report them.
+
+**Optional key.** Because reports are matched by domain, anyone could send fake ones for it, as with the tracking snippet. To prevent that, press **Require a key** in the same section. From then on, only reports with `Authorization: Bearer <key>` are accepted for the site. The key is stored encrypted and can be rotated, or removed to go back to domain matching.
 
 | Field | Required | Notes |
 | --- | --- | --- |
+| `domain` | yes, unless `url` is on the site or a key is sent | The site's domain |
 | `type` | no (default `Exception`) | Exception class. Grouped with `message` and `file` |
 | `message` | no | Numbers, ids and quoted values are ignored when grouping |
 | `file`, `line` | no | Shown as `file:line` on the issue |
@@ -42,7 +43,7 @@ The browser only ever sees “HTTP 500”: the real exception happens on the sit
 | `ip`, `user_agent` | no | The visitor's. Used to count affected users (daily salted hash) and the browser |
 | `release`, `environment` | no | |
 
-The response is `202` with the issue id, `401` for an unknown key, or `204` when error tracking is off for the site. Reports are limited to 600 a minute per key, and they count towards the site's error limit. Server issues carry a **Server** badge, show **Endpoints** and **Environments** instead of browsers, and trigger the same `issue.new` / `issue.regressed` channel messages.
+The response is `202` with the issue id, `404` when no site accepts keyless reports for the domain, `401` for an unknown key, or `204` when error tracking is off for the site. Reports are limited to 600 a minute per domain (or key) and IP, and they count towards the site's error limit. Server issues carry a **Server** badge, show **Endpoints** and **Environments** instead of browsers, and trigger the same `issue.new` / `issue.regressed` channel messages.
 
 ## Issues (grouping)
 

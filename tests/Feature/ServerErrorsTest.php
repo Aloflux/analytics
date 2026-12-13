@@ -62,22 +62,39 @@ class ServerErrorsTest extends TestCase
         );
     }
 
-    public function test_bad_or_missing_keys_are_rejected(): void
+    public function test_keyless_reports_are_routed_by_domain(): void
+    {
+        $site = Site::factory()->create(['domain' => 'example.com']);
+
+        $this->postJson('/api/collect/server-error', $this->payload(['domain' => 'example.com']))->assertStatus(202);
+        // The host of the URL is enough on its own.
+        $this->postJson('/api/collect/server-error', $this->payload(['type' => 'ErrorException']))->assertStatus(202);
+
+        $this->assertSame(2, ErrorGroup::where('site_id', $site->id)->where('origin', 'server')->count());
+
+        $this->postJson('/api/collect/server-error', $this->payload(['domain' => 'unknown.test', 'url' => 'https://unknown.test/x']))->assertNotFound();
+        $this->postJson('/api/collect/server-error', $this->payload(['url' => null]))->assertNotFound();
+    }
+
+    public function test_a_site_that_requires_a_key_refuses_keyless_and_wrong_keys(): void
     {
         $site = Site::factory()->create(['domain' => 'example.com']);
         $other = Site::factory()->create(['domain' => 'other.com']);
         $key = $site->regenerateServerKey();
         $otherKey = $other->regenerateServerKey();
 
-        $this->postJson('/api/collect/server-error', $this->payload())->assertUnauthorized();
+        $this->postJson('/api/collect/server-error', $this->payload())->assertNotFound();
         $this->withToken('srv_'.$site->id.'_'.str_repeat('a', 40))->postJson('/api/collect/server-error', $this->payload())->assertUnauthorized();
         // Another site's secret with this site's id.
         $this->withToken('srv_'.$site->id.'_'.substr($otherKey, -40))->postJson('/api/collect/server-error', $this->payload())->assertUnauthorized();
 
         $this->assertDatabaseCount('error_groups', 0);
 
+        $this->withToken($key)->postJson('/api/collect/server-error', $this->payload())->assertStatus(202);
+
         $site->forceFill(['server_key' => null])->saveQuietly();
         $this->withToken($key)->postJson('/api/collect/server-error', $this->payload())->assertUnauthorized();
+        $this->withoutToken()->postJson('/api/collect/server-error', $this->payload())->assertStatus(202);
     }
 
     public function test_nothing_is_stored_when_error_tracking_is_off(): void
@@ -93,14 +110,14 @@ class ServerErrorsTest extends TestCase
     {
         $site = Site::factory()->create(['domain' => 'example.com']);
 
-        $this->actingAs($site->user)->get(route('sites.edit', $site))->assertOk()->assertSee('Create server key');
+        $this->actingAs($site->user)->get(route('sites.edit', $site))->assertOk()->assertSee('Require a key')->assertSee('Laravel setup')->assertDontSee('Rotate key');
 
         $this->actingAs($site->user)->post(route('sites.server-key.store', $site))->assertRedirect();
         $first = $site->fresh()->server_key;
         $this->assertMatchesRegularExpression('/^srv_\d+_[A-Za-z0-9]{40}$/', $first);
         $this->assertNotSame($first, $site->fresh()->getRawOriginal('server_key'), 'key is stored encrypted');
 
-        $this->actingAs($site->user)->get(route('sites.edit', $site))->assertOk()->assertSee('Rotate key')->assertSee('ANALYTICS_SERVER_KEY');
+        $this->actingAs($site->user)->get(route('sites.edit', $site))->assertOk()->assertSee('Rotate key');
 
         $this->actingAs($site->user)->post(route('sites.server-key.store', $site));
         $this->assertNotSame($first, $site->fresh()->server_key);

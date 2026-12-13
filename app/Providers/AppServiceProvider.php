@@ -56,12 +56,13 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Backend error reports: one site's server sends from few IPs, so
-        // limit per key instead of per IP (and per IP for bad keys).
+        // allow more than the browser limit, per key or domain and per IP.
         RateLimiter::for('server-errors', function ($request) {
             $key = (string) ($request->bearerToken() ?? $request->header('X-Analytics-Key'));
+            $source = $key !== '' ? 'key|'.hash('sha256', $key) : 'domain|'.strtolower((string) $request->input('domain', parse_url((string) $request->input('url'), PHP_URL_HOST)));
 
             return [
-                Limit::perMinute(600)->by('key|'.hash('sha256', $key)),
+                Limit::perMinute(600)->by($source.'|'.$request->ip()),
                 Limit::perMinute(1200)->by('ip|'.$request->ip()),
             ];
         });

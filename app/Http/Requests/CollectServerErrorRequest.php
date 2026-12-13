@@ -7,8 +7,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * A server-side exception reported by a monitored site's own backend
- * (e.g. from Laravel's exception handler), authenticated with the site's
- * server key. Oversized fields are truncated rather than rejected, so a
+ * (e.g. from Laravel's exception handler), routed by its domain or, for
+ * sites that require one, by its server key. Oversized fields are truncated rather than rejected, so a
  * long stack trace still gets recorded.
  */
 class CollectServerErrorRequest extends FormRequest
@@ -21,6 +21,7 @@ class CollectServerErrorRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'domain' => ['nullable', 'string', 'max:255'],
             'type' => ['nullable', 'string', 'max:500'],
             'message' => ['nullable', 'string', 'max:20000'],
             'file' => ['nullable', 'string', 'max:4096'],
