@@ -185,6 +185,13 @@
                                 </p>
                             </div>
                             <span class="chip tabular-nums {{ $incident->resolved_at ? '' : '!border-danger/30 !text-danger' }}">{{ $human($incident->durationSeconds()) }}</span>
+                            <x-copy-button size="sm" :icon-only="true" label="Copy incident" :text="implode(PHP_EOL, array_filter([
+                                $site->domain.' down: '.$incident->cause,
+                                'Started: '.$incident->started_at->timezone($site->timezone)->format('Y-m-d H:i:s T'),
+                                'Ended: '.($incident->resolved_at?->timezone($site->timezone)->format('Y-m-d H:i:s T') ?? 'ongoing'),
+                                $incident->status_code ? 'Status code: '.$incident->status_code : null,
+                                $incident->response_excerpt ? PHP_EOL.'What the page said:'.PHP_EOL.$incident->response_excerpt : null,
+                            ]))" />
                         </li>
                     @endforeach
                 </ul>

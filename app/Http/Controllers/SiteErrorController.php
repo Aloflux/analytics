@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ErrorEvent;
 use App\Models\ErrorGroup;
 use App\Models\Site;
 use App\Services\Analytics\ReportWindow;
@@ -101,9 +102,12 @@ class SiteErrorController extends Controller
             ->get()
             ->all();
 
+        $latest = $error->events()->latest('occurred_at')->first();
+
         return view('sites.errors.show', [
             'site' => $site,
             'error' => $error,
+            'copyText' => $this->copyText($site, $error, $latest),
             'range' => $window->range,
             'rangeLabel' => $window->label(),
             'from' => $window->from,
@@ -111,7 +115,7 @@ class SiteErrorController extends Controller
             'earliest' => $window->earliest,
             'filterUrl' => fn (array $overrides = []) => $window->url('sites.errors.show', $site, ['error' => $error->id, ...$overrides]),
             'backUrl' => $window->url('sites.errors', $site),
-            'latest' => $error->events()->latest('occurred_at')->first(),
+            'latest' => $latest,
             'recent' => $error->events()->latest('occurred_at')->limit(20)->get(),
             'hits' => $events()->count(),
             'affected' => $events()->distinct()->count('visitor_hash'),
@@ -129,6 +133,57 @@ class SiteErrorController extends Controller
                 ->all(),
             'latestWithCrumbs' => $error->events()->whereNotNull('breadcrumbs')->latest('occurred_at')->first(),
         ]);
+    }
+
+    /**
+     * The issue as plain text, for "Copy error": what it is, where it
+     * happened (from the latest event), the stack trace and, for browser
+     * errors, the breadcrumbs. Ready to paste into a ticket, chat or an AI
+     * assistant.
+     */
+    private function copyText(Site $site, ErrorGroup $error, ?ErrorEvent $latest): string
+    {
+        $tz = $site->timezone;
+        $where = $error->source
+            ? $error->source.($error->isServer() && $latest?->line ? ':'.$latest->line : ($latest?->line ? ':'.$latest->line.($latest->column ? ':'.$latest->column : '') : ''))
+            : null;
+
+        $details = array_filter([
+            'Site' => $site->domain,
+            'Origin' => $error->isServer() ? 'Server' : 'Browser',
+            'File' => $where,
+            $error->isServer() ? 'Request' : 'Page' => $latest ? trim(($latest->request_method ?? '').' '.$latest->hostname.$latest->pathname) : null,
+            'Environment' => $latest?->environment,
+            'Browser' => $latest && $latest->browser ? trim($latest->browser.($latest->os ? ' on '.$latest->os : '')) : null,
+            'Release' => $latest?->release,
+            'Status' => ucfirst($error->status),
+            'Occurrences' => (string) $error->occurrences,
+            'First seen' => $error->first_seen_at?->timezone($tz)->format('Y-m-d H:i:s T'),
+            'Last seen' => ($latest?->occurred_at ?? $error->last_seen_at)?->timezone($tz)->format('Y-m-d H:i:s T'),
+            'Link' => route('sites.errors.show', [$site, $error]),
+        ], fn ($value) => $value !== null && $value !== '');
+
+        $width = max(array_map('mb_strlen', array_keys($details))) + 1;
+        $lines = [$error->type.': '.$error->message, ''];
+
+        foreach ($details as $label => $value) {
+            $lines[] = str_pad($label.':', $width + 1).$value;
+        }
+
+        if ($latest?->stack) {
+            array_push($lines, '', 'Stack trace:', $latest->stack);
+        }
+
+        $crumbs = $latest?->breadcrumbs ?? [];
+        if (! $error->isServer() && $crumbs !== []) {
+            $end = collect($crumbs)->max('t') ?: 0;
+            array_push($lines, '', 'Breadcrumbs (oldest first):');
+            foreach ($crumbs as $crumb) {
+                $lines[] = sprintf('  %6.1fs  %-10s %s', ($crumb['t'] - $end) / 1000, $crumb['c'], $crumb['m']);
+            }
+        }
+
+        return implode("\n", $lines)."\n";
     }
 
     public function update(Request $request, Site $site, ErrorGroup $error): RedirectResponse

@@ -52,8 +52,9 @@
                 @endif
             </div>
 
-            @can('update', $site)
             <div class="flex shrink-0 items-center gap-2">
+                <x-copy-button :text="$copyText" label="Copy error" title="Copy the error, where it happened and the stack trace as text" />
+                @can('update', $site)
                 @foreach (['resolved' => ['Resolve', 'bx-check', 'primary'], 'ignored' => ['Ignore', 'bx-bell-off', 'secondary'], 'unresolved' => ['Reopen', 'bx-revision', 'secondary']] as $value => [$label, $icon, $variant])
                     @continue($error->status === $value)
                     <form method="POST" action="{{ route('sites.errors.update', [$site, $error]) }}">
@@ -63,8 +64,8 @@
                         <x-button type="submit" :variant="$variant" :icon="$icon">{{ $label }}</x-button>
                     </form>
                 @endforeach
+                @endcan
             </div>
-            @endcan
         </div>
 
         <x-traffic-filters
@@ -94,6 +95,11 @@
 
         <div class="grid gap-4 lg:grid-cols-[1fr_20rem] lg:gap-6">
             <x-card title="Stack trace" icon="bx-code-block" description="From the most recent event{{ $latest ? ' · '.$latest->occurred_at->timezone($site->timezone)->format('M j, H:i') : '' }}">
+                @if ($latest?->stack)
+                    <x-slot:actions>
+                        <x-copy-button :text="$error->type.': '.$error->message.PHP_EOL.$latest->stack" size="sm" />
+                    </x-slot:actions>
+                @endif
                 @if ($latest?->stack)
                     <pre class="code-block max-h-[28rem] whitespace-pre text-[12px] leading-5">{{ $latest->stack }}</pre>
                 @elseif ($latest)

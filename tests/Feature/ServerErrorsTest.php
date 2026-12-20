@@ -146,4 +146,22 @@ class ServerErrorsTest extends TestCase
         $stranger = \App\Models\User::factory()->create();
         $this->actingAs($stranger)->post(route('sites.server-key.store', $site))->assertForbidden();
     }
+
+    public function test_the_error_can_be_copied_as_text(): void
+    {
+        $site = Site::factory()->create(['domain' => 'example.com']);
+        $this->postJson('/api/collect/server-error', $this->payload())->assertStatus(202);
+        $group = ErrorGroup::sole();
+
+        $response = $this->actingAs($site->user)->get(route('sites.errors.show', [$site, $group]))->assertOk()->assertSee('Copy error');
+
+        $text = $response->viewData('copyText');
+        $this->assertStringStartsWith("Illuminate\\Database\\QueryException: SQLSTATE[42S22]", $text);
+        $this->assertStringContainsString('/var/www/app/Http/Controllers/OrderController.php:88', $text);
+        $this->assertStringContainsString('POST example.com/checkout/17', $text);
+        $this->assertStringContainsString('Environment: production', $text);
+        $this->assertStringContainsString("Stack trace:\n#0 /var/www/vendor", $text);
+        $this->assertStringContainsString(route('sites.errors.show', [$site, $group]), $text);
+        $this->assertStringNotContainsString('token=secret', $text);
+    }
 }
